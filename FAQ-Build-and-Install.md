@@ -1,0 +1,58 @@
+# FAQ — Build & Install
+
+← Back to [FAQ](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ) · Full guide: [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install)
+
+## pkg-config cannot find nvmpi
+
+**Symptom.** FFmpeg's `./configure --enable-nvmpi` fails, or builds that depend
+on `nvmpi` report `Package nvmpi was not found in the pkg-config search path`.
+
+**Cause.** After installing `libnvmpi`, the linker cache and the pkg-config
+search path do not yet include the install prefix.
+
+**Resolution.**
+
+```bash
+sudo ldconfig
+export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
+pkg-config --libs nvmpi   # expect: -lnvmpi
+```
+
+Persist `PKG_CONFIG_PATH` in your shell profile if you build FFmpeg often. See
+the [verification steps](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install#verifying-the-installation).
+
+**References.** [Keylost#22](https://github.com/Keylost/jetson-ffmpeg/issues/22),
+[Keylost#36](https://github.com/Keylost/jetson-ffmpeg/issues/36).
+
+## glibc ≥ 2.34 pthread_join segfault
+
+**Symptom.** Segfault on teardown / `pthread_join` on newer toolchains, building
+on Ubuntu 22.04-class systems or recent JetPack.
+
+**Cause.** glibc 2.34 folded `libpthread` into `libc`, which broke the NVIDIA
+sample-class `NvV4l2ElementPlane` thread join against the original prebuilt
+objects.
+
+**Resolution.** **Fixed in this fork** ([#6](https://github.com/gjrtimmer/jetson-ffmpeg/issues/6))
+by vendoring a patched `NvV4l2ElementPlane`. Build normally with
+[`scripts/build.sh`](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install)
+on a current system — no manual workaround is needed.
+
+**References.** [Keylost#21](https://github.com/Keylost/jetson-ffmpeg/issues/21),
+[Keylost PR#48](https://github.com/Keylost/jetson-ffmpeg/pull/48), local [#6](https://github.com/gjrtimmer/jetson-ffmpeg/issues/6).
+
+## Ubuntu 22.04 builds
+
+**Symptom.** Build failures specific to Ubuntu 22.04 / newer host libraries.
+
+**Cause.** Same root as the glibc ≥ 2.34 item above; historically people worked
+around it with a `linux-libc-dev` downgrade.
+
+**Resolution.** The `linux-libc-dev` workaround is **no longer required** — the
+vendored fix from [#6](https://github.com/gjrtimmer/jetson-ffmpeg/issues/6) makes
+22.04 builds work out of the box. See [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install)
+and [Cross-Building with Stubs](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install#cross-building-with-stubs)
+for off-Jetson compilation.
+
+**References.** [Keylost#21](https://github.com/Keylost/jetson-ffmpeg/issues/21),
+[Keylost PR#48](https://github.com/Keylost/jetson-ffmpeg/pull/48).
