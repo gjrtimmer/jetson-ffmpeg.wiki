@@ -143,10 +143,24 @@ The library exposes a pure C API:
 
 ### Supported Codecs
 
-| Operation | H.264 | H.265/HEVC | VP8 | VP9 | MPEG2 | MPEG4 |
-|-----------|-------|------------|-----|-----|-------|-------|
-| Decode    | Yes   | Yes        | Yes | Yes | Yes   | Yes   |
-| Encode    | Yes   | Yes        | No  | No  | No    | No    |
+| Operation | H.264 | H.265/HEVC | VP8 | VP9 | MPEG2 | MPEG4 | MJPEG |
+|-----------|-------|------------|-----|-----|-------|-------|-------|
+| Decode    | Yes   | Yes        | Yes | Yes | Yes   | Yes   | Yes   |
+| Encode    | Yes   | Yes        | No  | No  | No    | No    | No    |
+
+### MJPEG Decoder Architecture
+
+The MJPEG decoder (`mjpeg_nvmpi`) uses a fundamentally different path from V4L2 video decoders. Instead of V4L2 M2M, it uses `NvJPEGDecoder::decodeToFd()` — synchronous per-frame decode through the Tegra NVJPG engine.
+
+Key differences from V4L2 decoders:
+- **No capture thread** — decode is synchronous in `put_packet`
+- **No resolution events** — dimensions detected from each decoded frame
+- **Separate context** — `nvmpictx_jpeg` (not `nvmpictx`) to avoid ODR collisions
+- **VIC transform required** — `decodeToFd` produces block-linear output; VIC converts to pitch-linear YUV420
+
+Implementation files: `src/nvmpi_jpegdec.cpp`, `src/nvmpi_jpegdec_internal.h`
+
+Progressive JPEG (SOF2) is detected via marker scan and rejected before the hardware call — the NVJPG engine supports baseline DCT (SOF0) only.
 
 ### Internal Components
 

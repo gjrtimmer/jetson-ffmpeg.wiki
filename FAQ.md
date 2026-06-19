@@ -24,3 +24,24 @@ issues so searchers land here.
 - **"Encode above 4K fails."** → NVENC hardware cap, not software-fixable. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Hardware-and-Platform#encoder-maximum-resolution-is-4k).
 - **"pkg-config can't find nvmpi."** → `PKG_CONFIG_PATH` + `ldconfig`. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#pkg-config-cannot-find-nvmpi).
 - **"Segfault on Ubuntu 22.04 / glibc ≥ 2.34."** → fixed in this fork. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#glibc--234-pthread_join-segfault).
+- **"How do I use hardware MJPEG decode?"** → `ffmpeg -c:v mjpeg_nvmpi -i input.mjpeg ...`. Baseline JPEG only; progressive is rejected. [Details](#how-do-i-use-hardware-mjpeg-decode).
+
+## MJPEG Decoder
+
+### How do I use hardware MJPEG decode?
+
+Use the `mjpeg_nvmpi` decoder:
+
+```bash
+ffmpeg -c:v mjpeg_nvmpi -i input.mjpeg -c:v libx264 output.mp4
+```
+
+The decoder handles baseline JPEG only. Progressive JPEG (SOF2) is rejected with an error — the NVJPG engine does not support it.
+
+### Why is MJPEG decode quality slightly different from software?
+
+The hardware path goes through a VIC (Video Image Compositor) transform to convert from block-linear to pitch-linear format. This introduces minor color-space rounding differences compared to pure software libjpeg decode. PSNR is typically ~28 dB — visually identical for all practical purposes.
+
+### Orin Nano MJPEG performance
+
+The NVJPG engine clock on Orin Nano defaults to 115 MHz (pre-JetPack 5.1.2). For maximum MJPEG decode throughput, run `sudo jetson_clocks` or configure nvpmodel to boost the NVJPG clock.

@@ -193,6 +193,7 @@ ffmpeg -hide_banner -decoders 2>/dev/null | grep nvmpi
 # Expected: V..... mpeg4_nvmpi ...
 # Expected: V..... vp8_nvmpi ...
 # Expected: V..... vp9_nvmpi ...
+# Expected: V..... mjpeg_nvmpi ...  (MJPEG — decode only, baseline DCT)
 ```
 
 **Check FFmpeg build configuration:**
@@ -228,4 +229,10 @@ ffmpeg -i input.mp4 -c:v h264_nvmpi output.mp4
 
 ```bash
 ffmpeg -c:v h264_nvmpi -i input.mp4 -c:v hevc_nvmpi output.mp4
+```
+
+**Decode MJPEG (baseline only):**
+
+```bash
+ffmpeg -c:v mjpeg_nvmpi -i input.mjpeg -c:v libx264 output.mp4
 ```
