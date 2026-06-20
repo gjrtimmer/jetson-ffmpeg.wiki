@@ -13,17 +13,25 @@ jetson-ffmpeg.
 | MPEG-4       |    ✅    |    —     | `mpeg4_nvmpi`     |
 | VP8          |    ✅    |    —     | `vp8_nvmpi`       |
 | VP9          |    ✅    |    —     | `vp9_nvmpi`       |
+| MJPEG        |    ✅    |    ✅    | `mjpeg_nvmpi`     |
 
 Hardware-accelerated video scaling during decoding is also supported.
 
 ## FFmpeg Support
 
-jetson-ffmpeg is compatible with all FFmpeg versions from **4.2 up to 8.0+**.
+jetson-ffmpeg v3.0.0+ supports FFmpeg **6.0 through 8.0+** (libavcodec 60–62).
 
 - Dedicated patches are provided and CI-tested for FFmpeg
-  **4.2**, **4.4**, **6.0**, **6.1**, **7.0**, **7.1**, and **8.0**.
+  **6.0**, **6.1**, **7.0**, **7.1**, and **8.0**.
 - `scripts/ffpatch.sh` auto-detects the version of the FFmpeg tree it patches.
-- Versions older than 4.2 may also work, but have not been tested.
+
+### Retired FFmpeg versions
+
+FFmpeg **4.2** and **4.4** (libavcodec 58) were supported in **v2.x releases**
+but are retired as of v3.0.0. These versions used the legacy `AVCodec` interface
+and the old `encode2` API, which have been removed to simplify the codebase.
+Users on older Jetson hardware (Nano, TX1) that cannot run FFmpeg 6.0+ should
+use the [v2.10.0 release](https://github.com/gjrtimmer/jetson-ffmpeg/releases/tag/v2.10.0).
 
 ## Jetson / JetPack Support
 

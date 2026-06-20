@@ -64,20 +64,16 @@ jetson-ffmpeg/
 │   │   │   └── libavcodec/
 │   │   │       ├── nvmpi_dec.c # FFmpeg decoder codec (AVCodec/FFCodec wrapper)
 │   │   │       └── nvmpi_enc.c # FFmpeg encoder codec (AVCodec/FFCodec wrapper)
-│   │   ├── 4.2/                # Version-specific FFmpeg overlay files
+│   │   ├── 6.0/                # Version-specific FFmpeg overlay files
 │   │   │   ├── configure       # Patched configure (adds --enable-nvmpi)
 │   │   │   ├── libavcodec/Makefile     # Patched Makefile (adds nvmpi_dec.o / nvmpi_enc.o)
 │   │   │   └── libavcodec/allcodecs.c  # Patched codec registration
-│   │   ├── 4.4/                # Same structure as 4.2
-│   │   ├── 6.0/                # Same structure as 4.2
 │   │   ├── .gitignore          # Ignores cloned ffmpeg dirs (ffmpeg4.2/, etc.)
 │   │   ├── copy_files.sh       # Copies overlay files into cloned FFmpeg trees
 │   │   ├── update_patch.sh     # Clones FFmpeg, patches, generates .patch files
 │   │   └── try_build.sh        # Runs update_patch.sh then builds all versions
 │   └── patches/                # Generated patch files (applied by users)
-│       ├── ffmpeg4.2_nvmpi.patch
-│       ├── ffmpeg4.4_nvmpi.patch
-│       └── ffmpeg6.0_nvmpi.patch
+│       └── ffmpeg6.0_nvmpi.patch  # (one per supported version: 6.0–8.0)
 ├── test/
 │   └── hw-test.sh              # CI smoke test for hardware encode/decode
 └── docs/                       # Documentation
@@ -146,7 +142,7 @@ The library exposes a pure C API:
 | Operation | H.264 | H.265/HEVC | VP8 | VP9 | MPEG2 | MPEG4 | MJPEG |
 |-----------|-------|------------|-----|-----|-------|-------|-------|
 | Decode    | Yes   | Yes        | Yes | Yes | Yes   | Yes   | Yes   |
-| Encode    | Yes   | Yes        | No  | No  | No    | No    | No    |
+| Encode    | Yes   | Yes        | No  | No  | No    | No    | Yes   |
 
 ### MJPEG Decoder Architecture
 
@@ -276,15 +272,12 @@ Located in `ffmpeg/dev/common/libavcodec/`:
 
 - **`nvmpi_dec.c`** (258 lines): Implements FFmpeg decoder codecs for H.264, HEVC, VP8, VP9, MPEG2, MPEG4. Handles frame allocation, DRM prime output, resize options.
 
-Both files use preprocessor version checks to handle FFmpeg API evolution:
+As of v3.0.0 (FFmpeg 6.0+ only), the wrapper code uses `FFCodec` and
+`receive_packet` unconditionally. The only remaining version guard is the
+`FF_PROFILE_*` → `AV_PROFILE_*` rename at libavcodec 62.11 (FFmpeg 8.0+):
 
 ```c
-// Example: FFCodec vs AVCodec (changed in libavcodec 60+)
-#if LIBAVCODEC_VERSION_MAJOR >= 60
-#include "codec_internal.h"  // FFCodec
-#endif
-
-// Example: FF_PROFILE renamed to AV_PROFILE (FFmpeg 8.0+)
+// FF_PROFILE renamed to AV_PROFILE (FFmpeg 8.0+)
 #if (LIBAVCODEC_VERSION_MAJOR >= 62 && LIBAVCODEC_VERSION_MINOR >= 11)
 #define FF_PROFILE_H264_INTRA AV_PROFILE_H264_INTRA
 #endif
@@ -295,16 +288,13 @@ Both files use preprocessor version checks to handle FFmpeg API evolution:
 Each supported FFmpeg version has its own directory under `ffmpeg/dev/`:
 
 ```text
-ffmpeg/dev/4.2/    → configure, libavcodec/Makefile, libavcodec/allcodecs.c
-ffmpeg/dev/4.4/    → same files, adjusted for FFmpeg 4.4 differences
-ffmpeg/dev/6.0/    → same files, adjusted for FFmpeg 6.0 differences
+ffmpeg/dev/6.0/    → configure, libavcodec/Makefile, libavcodec/allcodecs.c
 ```
 
-These differ because:
-
-- `configure`: help text, option lists, and codec dependency sections change between versions
-- `Makefile`: object file sections and ordering change
-- `allcodecs.c`: codec interface changed from `extern AVCodec` (< 60) to `extern const FFCodec` (>= 60)
+As of v3.0.0, all supported versions (6.0+) use the `FFCodec` interface, so the
+overlays differ only in minor `configure`/`Makefile` text. FFmpeg 4.2 and 4.4
+overlays were retired in v3.0.0 — they used the legacy `AVCodec` / `encode2`
+interface.
 
 ---
 
@@ -482,7 +472,7 @@ single `VERSIONS` list. Add the new version there:
 
 ```bash
 # In ffmpeg/dev/update_patch.sh, copy_files.sh, and try_build.sh:
-VERSIONS="4.2 4.4 6.0 7.0"
+VERSIONS="6.0 6.1 7.0 7.1 8.0"
 ```
 
 The scripts handle cloning, patching (via `scripts/ffpatch.sh`), copying
@@ -587,19 +577,15 @@ OBJS-$(CONFIG_H264_NVMPI_DECODER)      += nvmpi_dec.o
 
 ### allcodecs.c entries
 
-FFmpeg < 60 (versions 4.2, 4.4):
-
-```c
-extern AVCodec ff_h264_nvmpi_decoder;
-extern AVCodec ff_h264_nvmpi_encoder;
-```
-
-FFmpeg >= 60 (version 6.0+):
+All supported versions (6.0+) use `FFCodec`:
 
 ```c
 extern const FFCodec ff_h264_nvmpi_decoder;
 extern const FFCodec ff_h264_nvmpi_encoder;
 ```
+
+> **Note:** v2.x also supported FFmpeg < 60 (4.2, 4.4) which used `extern AVCodec`
+> (non-const, non-FFCodec). This path was retired in v3.0.0.
 
 ---
 
@@ -609,36 +595,35 @@ extern const FFCodec ff_h264_nvmpi_encoder;
 
 | Change | Version | Where handled |
 |--------|---------|---------------|
-| `ff_alloc_packet2` → `ff_get_encode_buffer` | libavcodec 60+ | `nvmpi_enc.c` |
-| `AVCodec` → `FFCodec` (with `codec_internal.h`) | libavcodec 60+ | `nvmpi_enc.c`, `nvmpi_dec.c` |
-| New encode API (`encode.h`, `receive_packet`) | libavcodec 58.134+ or 59+ | `nvmpi_enc.c` (`NVMPI_FF_NEW_API`) |
 | `FF_PROFILE_*` → `AV_PROFILE_*` | libavcodec 62.11+ | `nvmpi_enc.c` |
 | `nvbuf_utils` → `NvBufSurface` API | JetPack 5+ | `nvUtils2NvBuf.h`, `WITH_NVUTILS` define |
 
+> **Retired guards (v2.x only):** `ff_alloc_packet2` → `ff_get_encode_buffer`
+> (libavcodec 60), `AVCodec` → `FFCodec` (libavcodec 60), old `encode2` API →
+> `receive_packet` (`NVMPI_FF_NEW_API`). All removed in v3.0.0 — these are now
+> the only path.
+
 ### Wrapper code paths by FFmpeg version
 
-Because those guards are compile-time, each supported FFmpeg release compiles
-into one of a small number of **distinct wrapper builds** (a "path"). Versions
-that share a path compile byte-for-byte identical wrapper code.
+As of v3.0.0, all supported versions use `FFCodec` and `receive_packet`
+unconditionally. The only remaining compile-time fork is the `AV_PROFILE`
+rename at libavcodec 62.11.
 
-| FFmpeg | libavcodec | new encode API | `FFCodec` | `AV_PROFILE` | Path |
-|--------|-----------|:---:|:---:|:---:|:---:|
-| 4.2 | 58.54  | ✗ | ✗ | ✗ | **A** |
-| 4.4 | 58.134 | ✓ | ✗ | ✗ | **B** |
-| 6.0 | 60.3   | ✓ | ✓ | ✗ | **C** |
-| 6.1 | 60.31  | ✓ | ✓ | ✗ | C |
-| 7.0 | 61.3   | ✓ | ✓ | ✗ | C |
-| 7.1 | 61.19  | ✓ | ✓ | ✗ | C |
-| 8.0 | 62.11  | ✓ | ✓ | ✓ | **D** |
+| FFmpeg | libavcodec | `AV_PROFILE` | Path |
+|--------|-----------|:---:|:---:|
+| 6.0 | 60.3   | ✗ | **A** |
+| 6.1 | 60.31  | ✗ | A |
+| 7.0 | 61.3   | ✗ | A |
+| 7.1 | 61.19  | ✗ | A |
+| 8.0 | 62.11  | ✓ | **B** |
 
-There is no `#if` keyed on libavcodec major 61, so **6.0/6.1/7.0/7.1 all compile
-the same wrapper branch** (path C). CI **builds and hw-tests all seven**
-versions: the patch stage compiles each (catching FFmpeg-internal breakage
-independent of our wrapper), and a per-version `test:hw-ffmpeg-<ver>` job runs
-the hardware smoke test on each. The path column above documents *why* several
-of those builds are wrapper-identical — useful when triaging a failure (a
-path-C-only regression should reproduce across 6.0–7.1, whereas an A/B/D-only
-failure points at a version-guarded branch).
+CI builds and hw-tests all five versions. The path column documents *why*
+6.0–7.1 compile wrapper-identical code — useful when triaging a failure (a
+path-B-only regression points at the `AV_PROFILE` guard).
+
+> **Retired paths (v2.x):** FFmpeg 4.2 (path A-legacy: no `FFCodec`, no
+> `receive_packet`) and 4.4 (path B-legacy: `receive_packet` but no `FFCodec`)
+> were removed in v3.0.0.
 
 ### Adding support for future FFmpeg API changes
 

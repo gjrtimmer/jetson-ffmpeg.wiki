@@ -4,16 +4,22 @@
 
 ## Which FFmpeg versions are supported?
 
-**Answer.** The integration patches cover **FFmpeg 4.2, 4.4, 6.0, 6.1, 7.0, 7.1,
-and 8.0** (libavcodec 58 → 62). [`scripts/ffpatch.sh`](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scripts-and-Commands#scriptsffpatchsh--patch-a-ffmpeg-tree)
+**Answer.** As of v3.0.0, the integration patches cover **FFmpeg 6.0, 6.1, 7.0,
+7.1, and 8.0** (libavcodec 60–62).
+[`scripts/ffpatch.sh`](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scripts-and-Commands#scriptsffpatchsh--patch-a-ffmpeg-tree)
 auto-detects the version of a checked-out FFmpeg tree and applies the matching
 patch, idempotently.
 
+**Retired versions.** FFmpeg **4.2** and **4.4** (libavcodec 58) were supported
+in v2.x releases but are retired as of v3.0.0. Users on Nano/TX1 hardware that
+cannot run FFmpeg 6.0+ should use
+[v2.10.0](https://github.com/gjrtimmer/jetson-ffmpeg/releases/tag/v2.10.0).
+
 **Why it varies.** FFmpeg's codec API drifted across these releases
-(`AVCodec`→`FFCodec` at v60, the new `receive_packet` encode API, the
-`FF_PROFILE_*`→`AV_PROFILE_*` rename at v62.11). Version logic is concentrated in
-the shared codec sources with preprocessor guards rather than per-call `#ifdef`
-sprawl — see the [Development Guide](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Development-Guide#version-compatibility-notes).
+(`AVCodec`→`FFCodec` at v60, the `receive_packet` encode API, the
+`FF_PROFILE_*`→`AV_PROFILE_*` rename at v62.11). With 4.x dropped, the remaining
+version logic is minimal — only the `AV_PROFILE` rename at 62.11 needs a guard.
+See the [Development Guide](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Development-Guide#version-compatibility-notes).
 
 **References.** [Keylost#6](https://github.com/Keylost/jetson-ffmpeg/issues/6),
 [Keylost#13](https://github.com/Keylost/jetson-ffmpeg/issues/13),

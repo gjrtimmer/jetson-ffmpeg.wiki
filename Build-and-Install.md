@@ -33,7 +33,7 @@ The Jetson Multimedia API headers and libraries are typically installed at:
 ## Step 1: Build and Install libnvmpi
 
 ```bash
-git clone https://github.com/Keylost/jetson-ffmpeg.git
+git clone https://github.com/gjrtimmer/jetson-ffmpeg.git
 cd jetson-ffmpeg
 mkdir build
 cd build
@@ -61,7 +61,7 @@ This installs:
 
 ## Step 2: Patch and Build FFmpeg
 
-Clone any supported FFmpeg version (4.2 through 8.0+):
+Clone any supported FFmpeg version (6.0 through 8.0+):
 
 ```bash
 git clone git://source.ffmpeg.org/ffmpeg.git -b release/7.1 --depth=1
@@ -83,7 +83,7 @@ make
 sudo make install
 ```
 
-> **Note:** The `scripts/ffpatch.sh` script auto-detects the FFmpeg version from its headers and applies the correct modifications. It works with any FFmpeg version from 4.2 onwards. Add your own `./configure` flags as needed (e.g., `--enable-gpl --enable-libx264`).
+> **Note:** The `scripts/ffpatch.sh` script auto-detects the FFmpeg version from its headers and applies the correct modifications. It works with FFmpeg 6.0 and later (libavcodec ≥ 60). FFmpeg 4.2 and 4.4 were supported in v2.x releases but are retired as of v3.0.0. Add your own `./configure` flags as needed (e.g., `--enable-gpl --enable-libx264`).
 >
 > **Optional test dependency — libx265:** hardware decode of 10-bit HEVC to `p010le` (decoder option `-output_format p010le`) needs only the NvUtils buffer API (JetPack 5+) at runtime — **not** libx265. `libx265` is used solely by the `test/hw-format-pixfmt.sh` suite to *generate* a 10-bit HEVC sample. `test/smoke-all.sh` enables `--enable-libx265` automatically when its dev headers are present and skips the P010 sample-generation case otherwise; the dev container ships `libx265-dev` so the full suite runs there.
 
@@ -193,7 +193,12 @@ ffmpeg -hide_banner -decoders 2>/dev/null | grep nvmpi
 # Expected: V..... mpeg4_nvmpi ...
 # Expected: V..... vp8_nvmpi ...
 # Expected: V..... vp9_nvmpi ...
-# Expected: V..... mjpeg_nvmpi ...  (MJPEG — decode only, baseline DCT)
+# Expected: V..... mjpeg_nvmpi ...  (MJPEG decode, baseline DCT)
+
+ffmpeg -hide_banner -encoders 2>/dev/null | grep nvmpi
+# Expected: V..... h264_nvmpi ...
+# Expected: V..... hevc_nvmpi ...
+# Expected: V..... mjpeg_nvmpi ... (MJPEG encode, quality 1-100)
 ```
 
 **Check FFmpeg build configuration:**
