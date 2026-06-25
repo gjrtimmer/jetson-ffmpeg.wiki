@@ -19,7 +19,7 @@ issues so searchers land here.
 
 ## Quick answers
 
-- **"Which FFmpeg versions are supported?"** → 4.2, 4.4, 6.0, 6.1, 7.0, 7.1, 8.0. See [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility).
+- **"Which FFmpeg versions are supported?"** → 6.0, 6.1, 7.0, 7.1, 8.0, 8.1 (v3.0.0+). See [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility).
 - **"Can the Orin Nano encode?"** → No NVENC silicon; decode-only. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Hardware-and-Platform#orin-nano-has-no-nvenc).
 - **"Encode above 4K fails."** → NVENC hardware cap, not software-fixable. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Hardware-and-Platform#encoder-maximum-resolution-is-4k).
 - **"pkg-config can't find nvmpi."** → `PKG_CONFIG_PATH` + `ldconfig`. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#pkg-config-cannot-find-nvmpi).
@@ -45,3 +45,36 @@ The hardware path goes through a VIC (Video Image Compositor) transform to conve
 ### Orin Nano MJPEG performance
 
 The NVJPG engine clock on Orin Nano defaults to 115 MHz (pre-JetPack 5.1.2). For maximum MJPEG decode throughput, run `sudo jetson_clocks` or configure nvpmodel to boost the NVJPG clock.
+
+## MJPEG Encoder
+
+### How do I use hardware MJPEG encode?
+
+Use the `mjpeg_nvmpi` encoder with the `-quality` option (1–100, default 85):
+
+```bash
+ffmpeg -i input.mp4 -c:v mjpeg_nvmpi -quality 90 output.mjpeg
+```
+
+The encoder uses the Tegra NVJPG engine via `NvJPEGEncoder`. It is synchronous (one frame at a time) and produces baseline JPEG output.
+
+**Note:** The Orin Nano does not have NVJPG encode capability — `NvJPEGEncoder::createJPEGEncoder()` returns NULL on this module. Use software `mjpeg` as a fallback.
+
+## Encoder Runtime Controls
+
+### Can I change bitrate or force keyframes mid-stream?
+
+Yes, as of v3.6.6:
+
+- **Force IDR:** `-force_key_frames` or programmatically via `nvmpi_encoder_force_idr()`
+- **Dynamic bitrate:** programmatically via `nvmpi_encoder_set_bitrate()`
+- **Encoder flush:** `avcodec_flush_buffers()` now resets the encoder pipeline without closing/reopening the codec context (v3.6.4+)
+
+Additional encoder AVOptions added in v3.6.6:
+- `-cabac 1` — enable CABAC entropy coding (H.264 only; default is CAVLC)
+- `-aud 1` — insert Access Unit Delimiter NALs
+- `-lossless 1` — lossless encoding (constant QP 0, H.264 only)
+
+### Can I use blocking wait for encoded packets?
+
+Yes, as of v3.2.0. Use `-flags low_delay` to activate blocking `get_packet`. The timeout is configurable via the `wait_timeout` AVOption (0–5000ms, default 500ms).

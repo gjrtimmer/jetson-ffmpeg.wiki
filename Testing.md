@@ -14,25 +14,35 @@ engines (NVDEC/NVENC/VIC) actually engaged.
 | `hw-all.sh` | runner | Runs every suite below (auto-discovered), `hw-smoke` first |
 | `hw-smoke.sh` | suite | nvmpi codecs registered; h264→hevc and h264→h264 HW transcodes produce the expected codec |
 | `hw-rtp-sdp.sh` | suite | RTP/SDP streams with out-of-band SPS/PPS decode frames (upstream [Keylost#14](https://github.com/Keylost/jetson-ffmpeg/issues/14) regression — extradata priming at decoder init) |
+| `hw-decoder-blocking-wait.sh` | suite | Blocking wait (`wait=true`) in `get_frame`: low-delay frames arrive, EOS no hang, latency comparison, `wait_timeout` AVOption, HEVC blocking, rapid open/close |
 | `hw-decoder-chunk.sh` | suite | `chunk_size` AVOption works; packets larger than the input buffers are rejected with a clean error, never a crash or silent truncation |
 | `hw-decoder-codecs.sh` | suite | MPEG-2, MPEG-4, VP8, VP9 decode paths (codec-type mapping and V4L2 decode pipeline per codec); VP8/VP9 skip when libvpx absent |
 | `hw-decoder-downscale.sh` | suite | `-resize WxH` hardware downscale (VIC) produces the requested output dimensions |
+| `hw-decoder-flush.sh` | suite | Decoder flush/seek (`avcodec_flush_buffers`): pipeline drains cleanly, resumes decode correctly after flush |
+| `hw-decoder-lifecycle.sh` | suite | Decoder lifecycle correctness: normal decode, flush+reuse (seek), short file EOS |
+| `hw-decoder-mjpeg.sh` | suite | MJPEG hardware decode (baseline JPEG): frames decoded via NvJPEGDecoder, pixel output validated |
 | `hw-decoder-pool.sh` | suite | `frame_pool_size` AVOption boundary values (min=1, max=32); no deadlock or crash at extremes |
-| `hw-encoder-header.sh` | suite | `-flags +global_header` yields non-empty extradata for h264_nvmpi **and** hevc_nvmpi (bounded NAL scan incl. the H.265 VPS/SPS/PPS branch) |
+| `hw-decoder-teardown.sh` | suite | Decoder teardown/cleanup paths: resource release ordering, no leak or crash on abnormal close |
+| `hw-encoder-blocking.sh` | suite | Blocking encoder wait (`low_delay`, `wait_timeout`): frames produced under blocking constraints, no hang at EOS |
 | `hw-encoder-gop.sh` | suite | `AV_PKT_FLAG_KEY` only on IDR packets at the configured GOP cadence (upstream [Keylost#26](https://github.com/Keylost/jetson-ffmpeg/issues/26) all-keyframe bug guard) |
+| `hw-encoder-header.sh` | suite | `-flags +global_header` yields non-empty extradata for h264_nvmpi **and** hevc_nvmpi (bounded NAL scan incl. the H.265 VPS/SPS/PPS branch) |
+| `hw-encoder-jpeg.sh` | suite | MJPEG hardware encode (NvJPEGEncoder): encoded output is a valid JPEG, round-trip decode matches |
+| `hw-encoder-level.sh` | suite | Bitstream-level SPS verification for H.264 and HEVC: `level` AVOption reflected in the encoded SPS header |
 | `hw-encoder-lifecycle.sh` | suite | Encoder close-path stress: rapid open/close ×200, close-mid-encode, short encode EOS, device health after stress |
 | `hw-encoder-pools.sh` | suite | `packet_pool_size` AVOption boundary values (min=1, max=32); no deadlock or crash at extremes |
-| `hw-decoder-blocking-wait.sh` | suite | Blocking wait (`wait=true`) in `get_frame`: low-delay frames arrive, EOS no hang, latency comparison, `wait_timeout` AVOption, HEVC blocking, rapid open/close |
-| `hw-decoder-lifecycle.sh` | suite | Decoder lifecycle correctness: normal decode, flush+reuse (seek), short file EOS |
+| `hw-encoder-thread-safety.sh` | suite | Concurrent multi-stream encode stress: N parallel encode pipelines run without data races, corruption, or crash |
+| `hw-format-pixfmt.sh` | suite | Pixel format features: YUVJ420P, NV12, P010 input handling; `insert_vui` AVOption; format negotiation correctness |
+| `hw-perf-bench.sh` | suite | Performance benchmarks: encode/decode throughput (fps) and latency baselines across codecs |
 | `hw-perf-blocking-wait.sh` | suite | Non-fatal performance metrics: first-frame latency, CPU usage, decode throughput (fps) |
+| `hw-perf-mode.sh` | suite | Max-perf mode verification: `nvpmodel`/`jetson_clocks` engaged, throughput meets minimum threshold |
+| `hw-pthread-guard.sh` | suite | Vendored NvV4l2ElementPlane `pthread_join` guard: confirms the patched teardown path prevents hang on thread join |
+| `hw-soak-decode.sh` | suite | Long-running CPU regression guard: sustained decode over many iterations confirms no resource leak or performance cliff |
 | `gen-samples.sh` | helpers | Input-sample paths + generators (sourced by suites, never executed) |
 | `smoke-all.sh` | harness | Full cross-version matrix: builds libnvmpi, then patch→configure→build→`hw-all.sh` for **every** supported FFmpeg version |
 | `unit/test_bufpool.cpp` | unit test | NVMPI_bufPool blocking dequeue, shutdown, reset, concurrent stress (no Jetson required; build with `-DBUILD_TESTING=ON`) |
 | `api/test_api.c` | api test | libnvmpi public C API smoke: create/close lifecycle for all decoder codecs and encoder, rapid lifecycle ×50 (no FFmpeg required; build with `-DBUILD_TESTING=ON`) |
 
-Remaining feature-gated suites (JPEG, encoder level, encoder bitrate, lossless
-overflow) ship with their respective feature PRs. See individual issues for
-tracking.
+All codec and feature suites are shipped. Additional suites may be added for future features.
 
 ## Running
 
@@ -102,9 +112,10 @@ runner changes: drop an executable `hw-{area}-{case}.sh` into this directory.
 
 ## Where these run
 
-- **GitLab CI** (`.gitlab-ci.yml`): one `test:hw-ffmpeg-<ver>` job per
-  supported FFmpeg version (artifact from its patch job), each executing
-  `test/hw-all.sh` on the Jetson runner matrix.
+- **GitLab CI** (`.gitlab-ci.yml`): one `test:ffmpeg-<ver>:jp6` (and
+  `:jp5`) job per supported FFmpeg version, each executing `test/hw-all.sh`
+  on the Jetson runner matrix. Tests run on both JP6 (L4T r36.x) and JP5
+  (L4T r35.x) parallel matrices.
 - **GitHub Actions** (`.github/workflows/ci.yml`): same shape, manual-only.
 - **`smoke-all.sh`**: local pre-push gate — nothing gets pushed without a
   green cross-version matrix.

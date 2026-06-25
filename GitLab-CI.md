@@ -8,12 +8,12 @@ The canonical GitLab remote is `origin` at `https://gitlab.timmertech.nl/timmert
 
 | Tag | Purpose |
 | --- | ------- |
-| _(none)_ | Build and patch stages have **no tags** — they run on any available runner. |
+| _(none)_ | Build stages have **no tags** — they run on any available runner. |
 | `jetson` + `<variant>` | Hardware-specific (e.g. `orin-nx`, `agx`, `nano`). HW test jobs target specific Jetson hardware. |
 
 This means:
 
-- **Build and patch** jobs run on **any available runner** (no GPU needed, stubs build).
+- **Build** jobs run on **any available runner** (no GPU needed, stubs build).
 - **HW test** jobs run once per variant listed in the CI matrix, targeting `jetson` + `<variant>`.
 - Adding new hardware = request a token, register a project runner with `jetson, <variant>`, add a matrix entry.
 
@@ -21,15 +21,13 @@ This means:
 
 | Stage | Job(s) | What it does | GPU required |
 | ----- | ------ | ------------ | :----------: |
-| **build** | `build:nvmpi` | Compile the nvmpi library with stubs (`WITH_STUBS=ON`) | No |
-| **patch** | `patch:ffmpeg-{4.2,4.4,6.0,6.1,7.0,7.1,8.0}` | Clone ffmpeg, apply `scripts/ffpatch.sh`, configure and build ffmpeg with nvmpi | No |
-| **test** | `test:hw-ffmpeg-{4.2,4.4,6.0,6.1,7.0,7.1,8.0}` | Hardware encode/decode smoke test — one job per FFmpeg version × Jetson variant | **Yes** |
+| **build** | `nvmpi:jp6`, `nvmpi:jp5` | Compile libnvmpi with stubs (`WITH_STUBS=ON`) | No |
+| **build** | `ffmpeg:jp6` (matrix: 6.0–8.1), `ffmpeg:jp5` (matrix) | Clone FFmpeg, patch, configure and build with nvmpi | No |
+| **test** | `test:ffmpeg-<ver>:jp6` | Hardware encode/decode — one job per FFmpeg version × Jetson variant | **Yes** |
+| **dist** | `dist:jp6` (matrix), `dist:jp5` (matrix) | Build release archives with libnvmpi + FFmpeg (tag pipelines only) | No |
+| **release** | `release` | Generate changelog, create GitLab + GitHub releases (tag pipelines only) | No |
 
-Each `test:hw-ffmpeg-<ver>` job reuses its version's `patch` artifact (installed
-ffmpeg + libnvmpi), so the Jetson runner does not rebuild. Why one job per
-version (and why 6.0–7.1 compile identical wrapper code) is explained in the
-"Wrapper code paths by FFmpeg version" table in
-[DEVELOPMENT.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Development-Guide#wrapper-code-paths-by-ffmpeg-version).
+Each test job reuses its version's build artifact, so the Jetson runner does not rebuild. Build jobs use `parallel:matrix` — a single job definition covers all FFmpeg versions, replacing the previous 7+ individual per-version jobs. Why one job per version (and why 6.0–7.1 compile identical wrapper code) is explained in the "Wrapper code paths by FFmpeg version" table in [Development Guide](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Development-Guide#wrapper-code-paths-by-ffmpeg-version).
 
 ## Adding a New Hardware Variant
 
@@ -49,7 +47,7 @@ Follow the guide matching your environment:
 ### Step 3: Add the variant to the CI matrix
 
 In `.gitlab-ci.yml`, add your variant to the shared `.hw-test` parallel matrix
-(the `test:hw-ffmpeg-*` jobs all inherit it via the `&hw-test` anchor, so one
+(the `test:ffmpeg-*:jp6` jobs all inherit it via the `&hw-test` anchor, so one
 edit covers every version):
 
 ```yaml
@@ -65,7 +63,9 @@ Submit a merge request with this change. Once merged, every per-version HW test 
 
 ## L4T Version
 
-The pipeline uses `L4T_TAG: "r36.4.0"` by default. If your Jetson runs a different JetPack/L4T version, update the variable in `.gitlab-ci.yml`:
+The pipeline tests both JetPack 6 (L4T r36.x, default) and JetPack 5 (L4T r35.x) via separate matrix definitions. The `jp6` jobs use `L4T_TAG: "r36.4.0"` by default; `jp5` jobs use the corresponding r35.x tag.
+
+If your Jetson runs a different JetPack/L4T version, update the variable in `.gitlab-ci.yml`:
 
 ```yaml
 variables:
@@ -85,7 +85,7 @@ dpkg -l | grep nvidia-l4t-core
 ### "No matching runner found"
 
 - Verify runner is online in **Settings > CI/CD > Runners**
-- Build/patch jobs have no tags — any runner can pick them up
+- Build jobs have no tags — any runner can pick them up
 - HW test jobs need a runner tagged both `jetson` AND `<variant>` matching the matrix entry
 - If your variant is commented out in the matrix, uncomment it
 
@@ -110,15 +110,21 @@ The CI `before_script` already handles this fallback.
 - Increase the runner pod/host resource limits
 - Use a persistent volume or cache for build artifacts
 
+## Docker Image Builds
+
+CI Docker images (builder, l4t-jetpack, release-tools) are gated behind the `BUILD_IMAGES` CI variable. Set `BUILD_IMAGES=true` in a pipeline to trigger image rebuilds — Dockerfile changes alone no longer auto-trigger builds.
+
+See [Scripts and Commands — build-images.sh](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scripts-and-Commands#scriptsbuild-imagessh--build-ci-docker-images-locally) for building images locally.
+
 ## File Reference
 
 | File | Purpose |
 | ---- | ------- |
 | `.gitlab-ci.yml` | Pipeline definition with hardware variant matrix |
-| `test/hw-test.sh` | Hardware encode/decode smoke test (runs per variant) |
+| `test/hw-all.sh` | Per-feature hardware test suites (auto-discovered) |
 | `scripts/build.sh` | Build/install libnvmpi (auto-detects stubs vs Jetson) |
 | `scripts/ffpatch.sh` | Patches ffmpeg source with nvmpi codec support |
-| `ffmpeg/patches/` | Static patch files for older ffmpeg versions |
+| `ffmpeg/patches/` | Generated patch files for all supported FFmpeg versions |
 | [GitLab Runner Kubernetes](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-Runner-Kubernetes) | Runner setup guide for Kubernetes |
 | [GitLab Runner Manual](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-Runner-Manual) | Runner setup guide for bare-metal Jetson |
 | `.gitlab/issue_templates/GitLab Runner Token Request.md` | Issue template for requesting a runner token |

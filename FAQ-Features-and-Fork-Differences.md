@@ -9,7 +9,7 @@ The full provenance is in the [Fork Analysis Results](https://github.com/gjrtimm
 
 ## Why this fork
 
-- **Widest FFmpeg matrix** — 4.2 → 8.0 with an idempotent, auto-detecting patcher and committed per-version patches. See [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility).
+- **Widest FFmpeg matrix** — 6.0 → 8.1 (v3.0.0+) with an idempotent, auto-detecting patcher and committed per-version patches. See [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility).
 - **Memory-safety and crash fixes** ported and regression-guarded by a per-feature [hardware test suite](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing).
 - **Tag-driven releases** with prebuilt artifacts — see [Release Process](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Release-Process) and [releases](https://github.com/gjrtimmer/jetson-ffmpeg/releases).
 
@@ -31,21 +31,24 @@ The full provenance is in the [Fork Analysis Results](https://github.com/gjrtimm
 | Codec flush | `avcodec_flush_buffers` for decoder and encoder | [#16](https://github.com/gjrtimmer/jetson-ffmpeg/issues/16) |
 | RTSP / out-of-band SPS/PPS | Hardened extradata priming at decoder init (zero-frames fix) | [#1](https://github.com/gjrtimmer/jetson-ffmpeg/issues/1) |
 | FFmpeg ≥ 6.1 SIGABRT | Decode callback returned `EAGAIN` on input-feed failure | [#28](https://github.com/gjrtimmer/jetson-ffmpeg/issues/28) |
+| MJPEG decode | Hardware MJPEG decode via NvJPEGDecoder, baseline JPEG only | [#18](https://github.com/gjrtimmer/jetson-ffmpeg/issues/18) |
+| MJPEG encode | Hardware MJPEG encode via NvJPEGEncoder (quality 1–100) | [#19](https://github.com/gjrtimmer/jetson-ffmpeg/issues/19) |
+| Encoder level | Wire `-level` through to V4L2 setLevel for H.264 and H.265 | [#14](https://github.com/gjrtimmer/jetson-ffmpeg/issues/14) |
+| Encoder runtime control | Force IDR, dynamic bitrate, CABAC, AUD, lossless AVOptions, encoder flush | [#13](https://github.com/gjrtimmer/jetson-ffmpeg/issues/13) |
+| Blocking encoder wait | `-flags low_delay` activates blocking `get_packet`, configurable `wait_timeout` | [#31](https://github.com/gjrtimmer/jetson-ffmpeg/issues/31) |
+| Build system | CMake JP6 auto-detect, cross-compile sysroot, CPack `.deb`, pkg-config fix | [#22](https://github.com/gjrtimmer/jetson-ffmpeg/issues/22) |
+| Stream dimension hints | Pre-allocate frame pool from container headers, reduce first-frame latency | — |
+| Structured logging | `NVMPI_LOG` / `NVMPI_LOG_SUB` macros, compile-time threshold | — |
+| FFmpeg 8.1 | Support for FFmpeg 8.1 (libavcodec 62) | — |
 
 ## Roadmap / in progress
 
 | Area | Goal | Issue |
 |------|------|-------|
-| Hardware MJPEG decode | `mjpeg_nvmpi` via `NvJPEGDecoder` (phase 1) | [#18](https://github.com/gjrtimmer/jetson-ffmpeg/issues/18) |
-| Hardware MJPEG encode | `NvJPEGEncoder::encodeFromFd` (phase 2) | [#19](https://github.com/gjrtimmer/jetson-ffmpeg/issues/19) |
-| JPEG zero-copy | decode→encode DMA-fd passthrough (phase 3) | [#20](https://github.com/gjrtimmer/jetson-ffmpeg/issues/20) |
+| JPEG zero-copy | decode→encode DMA-fd passthrough | [#20](https://github.com/gjrtimmer/jetson-ffmpeg/issues/20) |
 | Zero-copy GPU pipeline | dlopen, DMA-BUF/DRM_PRIME, `hwcontext_nvmpi`, VIC scaling, CUDA interop | [#21](https://github.com/gjrtimmer/jetson-ffmpeg/issues/21) |
-| Encoder runtime control | dynamic bitrate, force-IDR, per-frame QP, lossless, ROI, CABAC/VUI/AUD | [#13](https://github.com/gjrtimmer/jetson-ffmpeg/issues/13) |
 | Modern encode API | full `send_frame`/`receive_packet` with proper EOS drain | [#15](https://github.com/gjrtimmer/jetson-ffmpeg/issues/15) |
-| Encoder `-level` | wire through to V4L2 `setLevel` for H.264/H.265 | [#14](https://github.com/gjrtimmer/jetson-ffmpeg/issues/14) |
 | AV1 | hardware AV1 decode/encode on Orin-class modules | [#23](https://github.com/gjrtimmer/jetson-ffmpeg/issues/23) |
-| Non-blocking encode | non-blocking encode mode | [#31](https://github.com/gjrtimmer/jetson-ffmpeg/issues/31) |
-| Build system | CMake cflags quoting, JetPack 6 auto-detect, Yocto/sysroot cross-compile, CPack `.deb`, pkg-config | [#22](https://github.com/gjrtimmer/jetson-ffmpeg/issues/22) |
 | Upstreaming | nvmpi codec support to FFmpeg mainline | [#25](https://github.com/gjrtimmer/jetson-ffmpeg/issues/25) |
 
 See all [open issues](https://github.com/gjrtimmer/jetson-ffmpeg/issues) for current status.

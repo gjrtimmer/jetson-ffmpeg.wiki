@@ -73,9 +73,12 @@ jetson-ffmpeg/
 │   │   ├── update_patch.sh     # Clones FFmpeg, patches, generates .patch files
 │   │   └── try_build.sh        # Runs update_patch.sh then builds all versions
 │   └── patches/                # Generated patch files (applied by users)
-│       └── ffmpeg6.0_nvmpi.patch  # (one per supported version: 6.0–8.0)
+│       └── ffmpeg6.0_nvmpi.patch  # (one per supported version: 6.0–8.1)
 ├── test/
-│   └── hw-test.sh              # CI smoke test for hardware encode/decode
+│   ├── hw-all.sh               # Auto-discovery runner for all hw-*.sh suites
+│   ├── hw-*.sh                  # Per-feature hardware test suites
+│   ├── smoke-all.sh             # Full cross-version matrix test
+│   └── gen-samples.sh           # Input-sample generators (sourced by suites)
 └── docs/                       # Documentation
 ```
 
@@ -126,6 +129,7 @@ The library exposes a pure C API:
 - `nvmpi_create_decoder(nvDecParam*)` — Create decoder context
 - `nvmpi_decoder_put_packet(ctx, nvPacket*)` — Feed compressed packet
 - `nvmpi_decoder_get_frame(ctx, nvFrame*, wait)` — Retrieve decoded frame
+- `nvmpi_decoder_flush(ctx)` — Reset pipeline for seek / stream restart
 - `nvmpi_decoder_close(ctx)` — Destroy decoder
 
 **Encoder:**
@@ -135,7 +139,24 @@ The library exposes a pure C API:
 - `nvmpi_encoder_get_packet(ctx, nvPacket**)` — Retrieve encoded packet
 - `nvmpi_encoder_dqEmptyPacket(ctx, nvPacket**)` — Get empty packet buffer from pool
 - `nvmpi_encoder_qEmptyPacket(ctx, nvPacket*)` — Return empty packet buffer to pool
+- `nvmpi_encoder_force_idr(ctx)` — Force IDR frame on next input
+- `nvmpi_encoder_set_bitrate(ctx, bitrate)` — Change bitrate mid-stream
+- `nvmpi_encoder_flush(ctx)` — Mid-stream encoder reset (STREAMOFF/drain/STREAMON)
 - `nvmpi_encoder_close(ctx)` — Destroy encoder
+
+**JPEG Decoder:**
+
+- `nvmpi_create_jpeg_decoder()` — Create JPEG decoder (NvJPEGDecoder, not V4L2)
+- `nvmpi_jpeg_decoder_put_packet(ctx, packet)` — Decode one JPEG frame
+- `nvmpi_jpeg_decoder_get_frame(ctx, frame, wait)` — Retrieve decoded frame
+- `nvmpi_jpeg_decoder_close(ctx)` — Destroy JPEG decoder
+
+**JPEG Encoder:**
+
+- `nvmpi_create_jpeg_encoder(quality)` — Create JPEG encoder (quality 1-100)
+- `nvmpi_jpeg_encoder_put_frame(ctx, frame)` — Encode one YUV420 frame
+- `nvmpi_jpeg_encoder_get_packet(ctx, packet)` — Retrieve JPEG packet
+- `nvmpi_jpeg_encoder_close(ctx)` — Destroy JPEG encoder
 
 ### Supported Codecs
 
@@ -149,6 +170,7 @@ The library exposes a pure C API:
 The MJPEG decoder (`mjpeg_nvmpi`) uses a fundamentally different path from V4L2 video decoders. Instead of V4L2 M2M, it uses `NvJPEGDecoder::decodeToFd()` — synchronous per-frame decode through the Tegra NVJPG engine.
 
 Key differences from V4L2 decoders:
+
 - **No capture thread** — decode is synchronous in `put_packet`
 - **No resolution events** — dimensions detected from each decoded frame
 - **Separate context** — `nvmpictx_jpeg` (not `nvmpictx`) to avoid ODR collisions
@@ -157,6 +179,21 @@ Key differences from V4L2 decoders:
 Implementation files: `src/nvmpi_jpegdec.cpp`, `src/nvmpi_jpegdec_internal.h`
 
 Progressive JPEG (SOF2) is detected via marker scan and rejected before the hardware call — the NVJPG engine supports baseline DCT (SOF0) only.
+
+### MJPEG Encoder Architecture
+
+The MJPEG encoder (`mjpeg_nvmpi`) mirrors the decoder's non-V4L2 approach, using `NvJPEGEncoder::encodeFromFd()` — synchronous per-frame encode through the Tegra NVJPG engine.
+
+Key differences from V4L2 encoders:
+
+- **No DQ thread** — encode is synchronous in `put_frame`
+- **No rate control** — quality-based (libjpeg-style 1-100)
+- **Separate context** — `nvmpictx_jpeg_enc` (not `nvmpictx`)
+- **DMA buffer required** — input frame is copied to a DMA buffer, encoded via hardware
+
+Implementation files: `src/nvmpi_enc_jpeg.cpp`, `src/nvmpi_enc_jpeg_internal.h`
+
+On modules without NVJPG encode capability (e.g. Orin Nano), `createJPEGEncoder()` returns NULL — the FFmpeg wrapper reports a clear error suggesting `-c:v mjpeg` software fallback.
 
 ### Internal Components
 
@@ -180,6 +217,8 @@ Decoder files:
 | `src/nvmpi_dec_capture.cpp` | Capture thread loop, resolution-change handler |
 | `src/nvmpi_dec_planes.cpp` | V4L2 CAPTURE-plane alloc/teardown, color format selection |
 | `src/nvmpi_dec_internal.h` | Context struct, macros, forward declarations |
+| `src/nvmpi_jpegdec.cpp` | JPEG decoder (NvJPEGDecoder-backed, synchronous) |
+| `src/nvmpi_jpegdec_internal.h` | JPEG decoder context struct |
 
 Encoder files:
 
@@ -188,6 +227,8 @@ Encoder files:
 | `src/nvmpi_enc_api.cpp` | Public API (`create`, `put_frame`, `get_packet`, `close`, packet pool ops) |
 | `src/nvmpi_enc_output.cpp` | DQ-thread callback, output-plane DMA buffer setup |
 | `src/nvmpi_enc_internal.h` | Context struct, macros (`TEST_ERROR`, `MAX_BUFFERS`, `OUTPLANE_MEMTYPE_*`) |
+| `src/nvmpi_enc_jpeg.cpp` | JPEG encoder API (NvJPEGEncoder-backed, synchronous) |
+| `src/nvmpi_enc_jpeg_internal.h` | JPEG encoder context struct |
 
 When adding a new feature:
 
@@ -340,6 +381,7 @@ Each patch in `ffmpeg/patches/` is a complete `git diff` that modifies:
 - `libavcodec/allcodecs.c` (codec symbol registration)
 - `libavcodec/nvmpi_dec.c` (new file — decoder implementation)
 - `libavcodec/nvmpi_enc.c` (new file — encoder implementation)
+- `libavcodec/nvmpi_enc_jpeg.c` (new file — MJPEG encoder implementation)
 
 ---
 
@@ -472,7 +514,7 @@ single `VERSIONS` list. Add the new version there:
 
 ```bash
 # In ffmpeg/dev/update_patch.sh, copy_files.sh, and try_build.sh:
-VERSIONS="6.0 6.1 7.0 7.1 8.0"
+VERSIONS="6.0 6.1 7.0 7.1 8.0 8.1"
 ```
 
 The scripts handle cloning, patching (via `scripts/ffpatch.sh`), copying
@@ -513,15 +555,16 @@ make -j$(nproc)
 ./ffmpeg -hide_banner -decoders 2>/dev/null | grep nvmpi
 ```
 
-### Hardware Smoke Test
+### Hardware Test Suites
 
-The project includes a CI smoke test (`test/hw-test.sh`) that verifies hardware encode/decode works on actual Jetson hardware:
+Hardware testing uses `test/hw-all.sh`, which auto-discovers and runs every per-feature suite (`test/hw-*.sh`), `hw-smoke` first. Each suite is self-contained and tests one specific behavior or regression guard.
 
 ```bash
-JETSON_VARIANT=orin-nano ./test/hw-test.sh
+JETSON_VARIANT=orin-nano ./test/hw-all.sh
+HW_SUITES="decoder-chunk encoder-gop" ./test/hw-all.sh   # subset
 ```
 
-It creates a test video with software H.264, transcodes it through h264_nvmpi decode → hevc_nvmpi encode, and verifies the output codec. It then runs three RTP-over-loopback decode cases driven from an SDP file: in-band SPS/PPS (control), out-of-band-only SPS/PPS (regression test for upstream Keylost/jetson-ffmpeg#14 — parameter sets reach the decoder only via SDP `sprop-parameter-sets`, exercising the decoder's extradata priming), and the HEVC equivalent (out-of-band VPS/SPS/PPS).
+The full cross-version matrix (build libnvmpi + patch + build + hw-all for every supported FFmpeg version) is run via `test/smoke-all.sh`. See [test/README.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing) for the authoritative suite list, conventions, and how to add a new suite.
 
 ---
 
@@ -616,8 +659,9 @@ rename at libavcodec 62.11.
 | 7.0 | 61.3   | ✗ | A |
 | 7.1 | 61.19  | ✗ | A |
 | 8.0 | 62.11  | ✓ | **B** |
+| 8.1 | 62.xx  | ✓ | B |
 
-CI builds and hw-tests all five versions. The path column documents *why*
+CI builds and hw-tests all six versions. The path column documents *why*
 6.0–7.1 compile wrapper-identical code — useful when triaging a failure (a
 path-B-only regression points at the `AV_PROFILE` guard).
 

@@ -1,6 +1,6 @@
 # jetson-ffmpeg Wiki
 
-Hardware-accelerated H.264/HEVC/MPEG-2/MPEG-4/VP8/VP9 video **encode/decode on
+Hardware-accelerated H.264/HEVC/MPEG-2/MPEG-4/VP8/VP9/MJPEG video **encode/decode on
 NVIDIA Jetson**, fully integrated into FFmpeg.
 
 Every Jetson module ships dedicated silicon (NVDEC/NVENC/VIC) for video, but a

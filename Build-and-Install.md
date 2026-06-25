@@ -19,14 +19,15 @@ Complete instructions for building and installing jetson-ffmpeg on NVIDIA Jetson
 
 - NVIDIA Jetson device (or cross-compilation setup)
 - JetPack SDK installed (provides Jetson Multimedia API)
-- CMake >= 3.9
+- CMake >= 3.10
 - GCC/G++ with C++11 support
 - Git
 
 The Jetson Multimedia API headers and libraries are typically installed at:
 
 - Headers: `/usr/src/jetson_multimedia_api`
-- Libraries: `/usr/lib/aarch64-linux-gnu/tegra`
+- Libraries (JetPack 5): `/usr/lib/aarch64-linux-gnu/tegra`
+- Libraries (JetPack 6): `/usr/lib/aarch64-linux-gnu/nvidia`
 
 ---
 
@@ -61,7 +62,7 @@ This installs:
 
 ## Step 2: Patch and Build FFmpeg
 
-Clone any supported FFmpeg version (6.0 through 8.0+):
+Clone any supported FFmpeg version (6.0 through 8.1):
 
 ```bash
 git clone git://source.ffmpeg.org/ffmpeg.git -b release/7.1 --depth=1
@@ -94,10 +95,12 @@ sudo make install
 | Option | Default | Description |
 |--------|---------|-------------|
 | `JETSON_MULTIMEDIA_API_DIR` | `/usr/src/jetson_multimedia_api` | Path to Jetson Multimedia API headers and common sources |
-| `JETSON_MULTIMEDIA_LIB_DIR` | `/usr/lib/aarch64-linux-gnu/tegra` | Path to Jetson Multimedia libraries |
+| `JETSON_MULTIMEDIA_LIB_DIR` | Auto-detected: `/usr/lib/aarch64-linux-gnu/nvidia` (JP6) or `.../tegra` (JP5) | Path to Jetson Multimedia libraries |
 | `CUDA_INCLUDE_DIR` | `/usr/local/cuda/include` | Path to CUDA headers |
 | `CUDA_LIB_DIR` | `/usr/local/cuda/lib64` | Path to CUDA libraries |
 | `WITH_STUBS` | `OFF` | Link against stub libraries instead of real NVIDIA libraries |
+| `SYSROOT` | _(none)_ | Cross-compilation sysroot path. Bridges `BITBAKE_SYSROOT` and `TARGET_ROOTFS` env vars without double-prefixing `CMAKE_SYSROOT`. |
+| `WITH_VENDORED_NVV4L2` | `ON` | Use vendored `NvV4l2ElementPlane.cpp` with `pthread_join` guard (recommended). |
 
 Example with custom paths:
 
@@ -120,6 +123,39 @@ make
 ```
 
 The `stubs/` directory contains minimal aarch64 ELF shared objects that satisfy the linker. These are not functional at runtime — actual Jetson hardware and drivers are required.
+
+---
+
+## Cross-Compilation with Sysroot
+
+For Yocto/Bitbake or other cross-compilation setups, pass `SYSROOT`:
+
+```bash
+cmake .. -DWITH_STUBS=ON -DSYSROOT=/path/to/target/rootfs
+```
+
+This prepends the sysroot to Jetson Multimedia API and CUDA paths without double-prefixing `CMAKE_SYSROOT`. The env vars `BITBAKE_SYSROOT` and `TARGET_ROOTFS` are auto-detected if `SYSROOT` is not set explicitly.
+
+An example toolchain file is shipped at `cmake/toolchain-aarch64.cmake`.
+
+## Debian Package
+
+Build a `.deb` package with CPack:
+
+```bash
+mkdir build && cd build
+cmake ..
+make -j$(nproc)
+cmake --build . --target package
+```
+
+Or via `build.sh`:
+
+```bash
+./scripts/build.sh --package
+```
+
+This produces `libnvmpi_<version>_arm64.deb` in the build directory.
 
 ---
 

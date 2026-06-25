@@ -70,6 +70,8 @@ FFmpeg options (only meaningful with `--ffmpeg`):
 | `--ffmpeg-prefix DIR` | FFmpeg `--prefix` used when `--install` is given |
 | `--ffmpeg-args "ARGS"` | Extra `./configure` args appended to the FFmpeg defaults |
 | `--no-libx264` | Drop the default FFmpeg `--enable-gpl --enable-libx264` |
+| `--package` | Run CPack to produce a `.deb` after building |
+| `--no-libx265` | Drop the default `--enable-libx265` (when present) from FFmpeg configure |
 
 The `JETSON_MULTIMEDIA_API_DIR` and `JETSON_MULTIMEDIA_LIB_DIR` environment
 variables override the paths used for stub auto-detection.
@@ -106,7 +108,7 @@ scripts/ffpatch.sh /path/to/ffmpeg
 cd /path/to/ffmpeg && ./configure --enable-nvmpi && make
 ```
 
-It works with any FFmpeg release from 4.2 onwards. See
+It works with any FFmpeg release from 6.0 onwards (4.x was retired in v3.0.0). See
 [DEVELOPMENT.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Development-Guide#patch-system) for the patch system internals and
 [the troubleshooting section](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Development-Guide#troubleshooting) when an anchor
 fails.
@@ -168,10 +170,30 @@ Current suites (full descriptions, conventions, and how to add one:
 | Suite | Checks |
 |-------|--------|
 | `hw-smoke.sh` | codec registration + h264→hevc / h264→h264 HW transcodes |
-| `hw-rtp-sdp.sh` | out-of-band SPS/PPS over RTP/SDP (upstream Keylost#14 regression) |
+| `hw-rtp-sdp.sh` | out-of-band SPS/PPS over RTP/SDP |
 | `hw-decoder-chunk.sh` | `chunk_size` option + oversized-packet rejection |
-| `hw-encoder-header.sh` | `+global_header` extradata for h264 and hevc |
-| `hw-encoder-gop.sh` | keyframe flag only at GOP cadence (Keylost#26 guard) |
+| `hw-decoder-codecs.sh` | MPEG-2, MPEG-4, VP8, VP9 decode paths |
+| `hw-decoder-downscale.sh` | `-resize WxH` hardware downscale |
+| `hw-decoder-pool.sh` | `frame_pool_size` AVOption boundary values |
+| `hw-decoder-blocking-wait.sh` | blocking wait in `get_frame` |
+| `hw-decoder-lifecycle.sh` | decoder lifecycle: normal, flush+reuse, short EOS |
+| `hw-decoder-flush.sh` | decoder flush/seek |
+| `hw-decoder-mjpeg.sh` | MJPEG hardware decode |
+| `hw-decoder-teardown.sh` | decoder teardown/cleanup |
+| `hw-encoder-header.sh` | `+global_header` extradata |
+| `hw-encoder-gop.sh` | keyframe flag at GOP cadence |
+| `hw-encoder-lifecycle.sh` | encoder close-path stress |
+| `hw-encoder-pools.sh` | `packet_pool_size` boundary values |
+| `hw-encoder-blocking.sh` | blocking encoder wait (low_delay) |
+| `hw-encoder-jpeg.sh` | MJPEG hardware encode |
+| `hw-encoder-level.sh` | bitstream-level SPS verification |
+| `hw-encoder-thread-safety.sh` | concurrent multi-stream encode |
+| `hw-format-pixfmt.sh` | pixel format features |
+| `hw-perf-blocking-wait.sh` | non-fatal perf metrics |
+| `hw-perf-bench.sh` | performance benchmarks |
+| `hw-perf-mode.sh` | max-perf mode verification |
+| `hw-pthread-guard.sh` | pthread_join guard verification |
+| `hw-soak-decode.sh` | CPU regression guard (soak test) |
 
 ```bash
 JETSON_VARIANT=orin-nano test/hw-all.sh            # alias: hw-all

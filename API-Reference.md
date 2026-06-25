@@ -47,6 +47,7 @@ Compressed bitstream codec selector.
 | `NV_VIDEO_CodingVP8` | VP8 | Yes | No |
 | `NV_VIDEO_CodingVP9` | VP9 | Yes | No |
 | `NV_VIDEO_CodingHEVC` | H.265/HEVC | Yes | Yes |
+| `NV_VIDEO_CodingMJPEG` | MJPEG | Yes | Yes |
 
 ---
 
@@ -66,6 +67,8 @@ Decoder creation parameters. Consumed once by `nvmpi_create_decoder()`.
 | `max_perf` | `int` | Non-zero: lift NVDEC clock governor (max clocks). | 0 |
 | `disable_dpb` | `int` | Non-zero: skip DPB reordering (low-latency, no B-frames). | 0 |
 | `wait_timeout` | `int` | Blocking wait timeout in ms. 0 = use default 500ms. Range: 50–5000. | 0 |
+| `width` | `unsigned int` | Stream width from container headers (0 = unknown/use resolution-change events). | 0 |
+| `height` | `unsigned int` | Stream height from container headers (0 = unknown/use resolution-change events). | 0 |
 
 ### `nvEncParam`
 
@@ -98,6 +101,9 @@ Encoder creation parameters. Consumed once by `nvmpi_create_encoder()`.
 | `codingType` | `nvCodingType` | `NV_VIDEO_CodingH264` or `NV_VIDEO_CodingHEVC`. | — (required) |
 | `max_perf` | `int` | Non-zero: lift NVENC clock governor (max clocks). | 0 |
 | `poc_type` | `unsigned int` | H.264 picture order count type (0=default, 2=low-latency). | 0 |
+| `wait_timeout` | `unsigned int` | Blocking-wait timeout in ms (0 = default 500ms). | 0 |
+| `enable_cabac` | `char` | Non-zero: enable CABAC entropy coding (H.264 only; default CAVLC). | 0 |
+| `insert_aud` | `char` | Non-zero: insert Access Unit Delimiter NALs. | 0 |
 
 ### `nvPacket`
 
@@ -244,6 +250,146 @@ then frees all resources.
 
 ---
 
+## JPEG Decoder API
+
+Synchronous JPEG decode backed by the Tegra NVJPG engine. No V4L2 device
+is opened and no background capture thread is spawned — each frame is decoded
+synchronously in `nvmpi_jpeg_decoder_put_packet`. Only baseline JPEG is
+supported; progressive JPEG is rejected.
+
+### `nvmpi_create_jpeg_decoder`
+
+```c
+nvmpictx* nvmpi_create_jpeg_decoder(void);
+```
+
+Create a JPEG decoder context backed by the Tegra NVJPG engine. No parameters
+are required — the decoder auto-configures per frame from the JPEG header.
+
+**Returns:** Opaque context handle. NULL on failure (NvJPEGDecoder creation error).
+
+**Thread safety:** Call from user thread only.
+
+### `nvmpi_jpeg_decoder_put_packet`
+
+```c
+int nvmpi_jpeg_decoder_put_packet(nvmpictx* ctx, nvPacket* packet);
+```
+
+Decode one JPEG frame. A packet with `payload_size == 0` signals EOS (no
+decode is performed; the internal EOS flag is set).
+
+Only baseline JPEG is supported. Progressive JPEG returns an error.
+
+**Returns:** `0` on success, `-1` on decode error or unsupported format (e.g. progressive JPEG).
+
+**Thread safety:** User thread only.
+
+### `nvmpi_jpeg_decoder_get_frame`
+
+```c
+int nvmpi_jpeg_decoder_get_frame(nvmpictx* ctx, nvFrame* frame, bool wait);
+```
+
+Retrieve one decoded frame.
+
+| `wait` | Behavior |
+|--------|----------|
+| `false` | Non-blocking. Returns `-1` immediately if no frame is ready. |
+| `true` | Blocks up to 500ms for a frame. Returns `-1` on timeout or EOS. |
+
+**Returns:** `0` on success, `-1` when no frame is available.
+
+**Thread safety:** User thread only.
+
+### `nvmpi_jpeg_decoder_close`
+
+```c
+int nvmpi_jpeg_decoder_close(nvmpictx* ctx);
+```
+
+Destroy the JPEG decoder context and free all DMA buffers. The handle is
+invalid afterwards.
+
+**Returns:** `0`.
+
+**Thread safety:** User thread only.
+
+---
+
+## JPEG Encoder API
+
+Synchronous JPEG encode backed by the Tegra NVJPG engine. No V4L2 device
+is opened and no DQ thread is spawned — encoding is synchronous per frame.
+Input must be YUV420. Every output packet is flagged as a keyframe.
+
+> **Hardware note:** On modules without NVJPG encode capability (e.g. Orin Nano),
+> `nvmpi_create_jpeg_encoder` returns NULL. The FFmpeg wrapper reports a clear
+> error suggesting `-c:v mjpeg` software fallback in that case.
+
+### `nvmpi_create_jpeg_encoder`
+
+```c
+nvmpictx* nvmpi_create_jpeg_encoder(int quality);
+```
+
+Create a JPEG encoder context backed by the Tegra NVJPG engine. `quality`
+follows libjpeg semantics: 1 (lowest) to 100 (highest). Values outside this
+range are clamped to the nearest bound; 85 is used as the internal default
+when the value is out of range.
+
+**Returns:** Opaque context handle. NULL on failure (NVJPG engine unavailable or creation error).
+
+**Thread safety:** Call from user thread only.
+
+### `nvmpi_jpeg_encoder_put_frame`
+
+```c
+int nvmpi_jpeg_encoder_put_frame(nvmpictx* ctx, nvFrame* frame);
+```
+
+Encode one YUV420 frame to JPEG. The encoded JPEG is staged internally for
+retrieval via `nvmpi_jpeg_encoder_get_packet`. `frame == NULL` signals EOS.
+
+**Returns:** `0` on success, `-1` on error.
+
+**Thread safety:** User thread only.
+
+### `nvmpi_jpeg_encoder_get_packet`
+
+```c
+int nvmpi_jpeg_encoder_get_packet(nvmpictx* ctx, nvPacket* packet);
+```
+
+Retrieve the encoded JPEG packet. The caller must pre-allocate
+`packet->payload` with sufficient capacity before calling. `packet->flags`
+is set to `1` (keyframe) for every JPEG frame.
+
+**Returns:**
+
+| Code | Meaning |
+|------|---------|
+| `0` | Success. |
+| `-1` | No packet ready. |
+| `-2` | EOS with no packet. |
+
+**Thread safety:** User thread only.
+
+### `nvmpi_jpeg_encoder_close`
+
+```c
+int nvmpi_jpeg_encoder_close(nvmpictx* ctx);
+```
+
+Destroy the JPEG encoder context and free all resources. The handle is
+invalid afterwards.
+
+**Returns:** `0`.
+
+**Thread safety:** User thread only.
+
+---
+
 ## Encoder API
 
 ### `nvmpi_create_encoder`
@@ -281,15 +427,18 @@ block waiting for a free buffer.
 ### `nvmpi_encoder_get_packet`
 
 ```c
-int nvmpi_encoder_get_packet(nvmpictx* ctx, nvPacket** packet);
+int nvmpi_encoder_get_packet(nvmpictx* ctx, nvPacket** packet, bool wait);
 ```
 
 Dequeue one encoded packet.
 
-| Mode | Behavior |
-|------|----------|
-| Encoding | Non-blocking. Returns `-1` if nothing ready. |
-| Flushing | Blocks until a packet arrives or EOS. Returns `-2` on EOS. |
+**Behavior depends on `wait` and flushing state:**
+
+| `wait` | Flushing | Behavior |
+|--------|----------|----------|
+| `false` | No | Non-blocking. Returns `-1` immediately if no packet ready. |
+| `true` | No | Blocks up to `wait_timeout_ms` (default 500ms, configurable via `nvEncParam.wait_timeout`) using the pool's CV-based tiered wait. Returns `-1` on timeout or shutdown. |
+| `false` or `true` | Yes | Blocks until a packet arrives or EOS. Returns `-2` on EOS. |
 
 On success, the caller owns the packet until it re-queues it with
 `nvmpi_encoder_qEmptyPacket()`.
@@ -319,6 +468,49 @@ pointer — the caller remains responsible for eventually freeing it.
 
 **Thread safety:** User thread only. The pool itself is thread-safe
 (the DQ thread reads from the other end).
+
+### `nvmpi_encoder_force_idr`
+
+```c
+int nvmpi_encoder_force_idr(nvmpictx* ctx);
+```
+
+Force the encoder to produce an IDR frame for the next queued input. Calls
+`NvVideoEncoder::forceIDR()` which sets `V4L2_CID_MPEG_MFC51_VIDEO_FORCE_FRAME_TYPE`.
+May be called at any time while the encoder is running.
+
+**Returns:** `0` on success, `-1` on error.
+
+**Thread safety:** User thread only.
+
+### `nvmpi_encoder_set_bitrate`
+
+```c
+int nvmpi_encoder_set_bitrate(nvmpictx* ctx, unsigned int bitrate);
+```
+
+Change the encoder target bitrate mid-stream (adaptive bitrate). Calls
+`NvVideoEncoder::setBitrate()` which updates `V4L2_CID_MPEG_VIDEO_BITRATE`.
+Takes effect from the next encoded frame.
+
+**Returns:** `0` on success, `-1` on error.
+
+**Thread safety:** User thread only.
+
+### `nvmpi_encoder_flush`
+
+```c
+int nvmpi_encoder_flush(nvmpictx* ctx);
+```
+
+Mid-stream encoder reset. Stops the DQ thread, `STREAMOFF` both planes,
+drains the packet pool, resets flushing/EOS state, `STREAMON`, re-queues
+capture buffers, and restarts the DQ thread. Encoding can resume
+immediately after this call.
+
+**Returns:** Always `0`.
+
+**Thread safety:** User thread only.
 
 ### `nvmpi_encoder_close`
 

@@ -19,10 +19,10 @@ Hardware-accelerated video scaling during decoding is also supported.
 
 ## FFmpeg Support
 
-jetson-ffmpeg v3.0.0+ supports FFmpeg **6.0 through 8.0+** (libavcodec 60–62).
+jetson-ffmpeg v3.0.0+ supports FFmpeg **6.0 through 8.1** (libavcodec 60–62).
 
 - Dedicated patches are provided and CI-tested for FFmpeg
-  **6.0**, **6.1**, **7.0**, **7.1**, and **8.0**.
+  **6.0**, **6.1**, **7.0**, **7.1**, **8.0**, and **8.1**.
 - `scripts/ffpatch.sh` auto-detects the version of the FFmpeg tree it patches.
 
 ### Retired FFmpeg versions
