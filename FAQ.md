@@ -25,6 +25,7 @@ issues so searchers land here.
 - **"pkg-config can't find nvmpi."** → `PKG_CONFIG_PATH` + `ldconfig`. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#pkg-config-cannot-find-nvmpi).
 - **"Segfault on Ubuntu 22.04 / glibc ≥ 2.34."** → fixed in this fork. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#glibc--234-pthread_join-segfault).
 - **"How do I use hardware MJPEG decode?"** → `ffmpeg -c:v mjpeg_nvmpi -i input.mjpeg ...`. Baseline JPEG only; progressive is rejected. [Details](#how-do-i-use-hardware-mjpeg-decode).
+- **"Does FFmpeg need libnvmpi.so to run?"** → No (v3.7.0+). libnvmpi is loaded at runtime via dlopen; FFmpeg starts without it. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#does-ffmpeg-need-libnvmpiso-installed-to-run).
 
 ## MJPEG Decoder
 

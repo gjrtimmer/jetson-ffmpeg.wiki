@@ -87,6 +87,8 @@ sudo make install
 > **Note:** The `scripts/ffpatch.sh` script auto-detects the FFmpeg version from its headers and applies the correct modifications. It works with FFmpeg 6.0 and later (libavcodec ≥ 60). FFmpeg 4.2 and 4.4 were supported in v2.x releases but are retired as of v3.0.0. Add your own `./configure` flags as needed (e.g., `--enable-gpl --enable-libx264`).
 >
 > **Optional test dependency — libx265:** hardware decode of 10-bit HEVC to `p010le` (decoder option `-output_format p010le`) needs only the NvUtils buffer API (JetPack 5+) at runtime — **not** libx265. `libx265` is used solely by the `test/hw-format-pixfmt.sh` suite to *generate* a 10-bit HEVC sample. `test/smoke-all.sh` enables `--enable-libx265` automatically when its dev headers are present and skips the P010 sample-generation case otherwise; the dev container ships `libx265-dev` so the full suite runs there.
+>
+> **Runtime loading of libnvmpi (v3.7.0+):** FFmpeg no longer links against `libnvmpi.so` at build time. Instead, `libnvmpi.so` is loaded at runtime via `dlopen` when the first nvmpi codec is initialized — the build system uses `add_extralibs -ldl` rather than `require_pkg_config nvmpi`. `libnvmpi.so` must still be installed on the target system for hardware acceleration to work, but FFmpeg will start and operate normally without it (software codecs remain available). If `libnvmpi.so` is missing at runtime and you attempt to use an nvmpi codec, FFmpeg prints a clear error message prompting you to install it.
 
 ---
 

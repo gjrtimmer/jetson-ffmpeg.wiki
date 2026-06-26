@@ -324,6 +324,19 @@ As of v3.0.0 (FFmpeg 6.0+ only), the wrapper code uses `FFCodec` and
 #endif
 ```
 
+### Runtime loading of libnvmpi (dynlink_nvmpi.h)
+
+Since v3.7.0 the FFmpeg wrappers load `libnvmpi.so` at runtime instead of linking against it at build time. The mechanism is a self-contained header:
+
+**`ffmpeg/dev/common/libavcodec/dynlink_nvmpi.h`** — duplicates the types and function signatures from `nvmpi.h`, declares `static` function pointer variables for each symbol, and provides a `nvmpi_dynlink_load()` helper that calls `dlopen`/`dlsym` to populate them. Because the pointers are `static`, each translation unit gets its own copy — no extra `.o` file is needed.
+
+Key design points:
+
+- `nvmpi_dynlink_load()` is called once at codec `init` time in each wrapper (`nvmpi_dec.c`, `nvmpi_enc.c`, `nvmpi_enc_jpeg.c`). If the library is not found, `init` fails with a clear `av_log` error.
+- `RTLD_LAZY` is used so symbol resolution is deferred until first call.
+- There is no `dlclose` call — `libnvmpi.so` stays loaded for the lifetime of the process.
+- The FFmpeg `configure` script uses `add_extralibs -ldl` (the `dl` loader library) instead of `require_pkg_config nvmpi`, so FFmpeg builds without `libnvmpi.so` present.
+
 ### Version-specific overlay files
 
 Each supported FFmpeg version has its own directory under `ffmpeg/dev/`:

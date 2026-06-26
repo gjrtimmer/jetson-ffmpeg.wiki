@@ -56,3 +56,15 @@ for off-Jetson compilation.
 
 **References.** [Keylost#21](https://github.com/Keylost/jetson-ffmpeg/issues/21),
 [Keylost PR#48](https://github.com/Keylost/jetson-ffmpeg/pull/48).
+
+## Does FFmpeg need libnvmpi.so installed to run?
+
+No. Since v3.7.0, FFmpeg loads `libnvmpi.so` at runtime via `dlopen` — it is no longer a link-time dependency. FFmpeg starts and runs normally without `libnvmpi.so` installed; software codecs are unaffected. The library is only needed when you actually use an nvmpi hardware codec.
+
+If `libnvmpi.so` is missing at runtime and you try to use an nvmpi codec, FFmpeg prints a clear error message telling you to install it:
+
+```
+[h264_nvmpi @ ...] Failed to load libnvmpi.so. Install libnvmpi to use hardware acceleration.
+```
+
+Install `libnvmpi.so` by building and installing jetson-ffmpeg normally (see [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install#step-1-build-and-install-libnvmpi)).
