@@ -255,7 +255,8 @@ Tags are **immutable**: `<tag>-<sha8>` where `<sha8>` is the jetson-builder
 commit that built them. `.gitlab-ci.yml` pins one `JETSON_BUILDER_SHA`
 variable and pulls with `pull_policy: if-not-present`. To adopt new images,
 merge the change in jetson-builder, wait for its pipeline, then bump
-`JETSON_BUILDER_SHA` in a PR here.
+`JETSON_BUILDER_SHA` in an MR here. The pipeline as a whole (stages, `HW_TIER`, rules) is
+described in [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI).
 
 ### ccache
 

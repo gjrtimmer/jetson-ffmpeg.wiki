@@ -448,104 +448,86 @@ cd ffmpeg/dev
 
 ### Adding Support for a New FFmpeg Version
 
-Example: adding FFmpeg 7.0 support.
+Example: adding FFmpeg 9.0. The ordered checklist also lives in the repository
+skill `.claude/skills/add-ffmpeg-version/SKILL.md` (invoke it in a Claude Code
+session); keep the two in sync. Follow the issue, branch and MR flow from
+`CLAUDE.md` (GitHub issue first, `feat/{NR}-ffmpeg-9.0`, MR with auto-merge).
 
-**Step 1 — Clone and inspect the new version:**
+**1. Register the version in the scripts.** Each of these holds its own version
+list; add `9.0` to every one:
 
-```bash
-cd ffmpeg/dev
-git clone git://source.ffmpeg.org/ffmpeg.git -b release/7.0 --depth=1 ffmpeg7.0
-```
+| File | Variable |
+| ---- | -------- |
+| `scripts/clone-ffmpeg.sh` | `DEFAULT_VERSIONS` |
+| `ffmpeg/dev/update_patch.sh` | `VERSIONS` |
+| `ffmpeg/dev/try_build.sh` | `VERSIONS` |
+| `test/smoke-all.sh` | `VERSIONS` |
 
-**Step 2 — Create the version overlay directory:**
+(`ffmpeg/dev/copy_files.sh` only refreshes the 6.0 development overlay and is
+left alone.)
 
-```bash
-mkdir -p 7.0/libavcodec
-```
-
-**Step 3 — Copy the closest existing version as starting point:**
-
-```bash
-cp 6.0/configure 7.0/configure
-cp 6.0/libavcodec/Makefile 7.0/libavcodec/Makefile
-cp 6.0/libavcodec/allcodecs.c 7.0/libavcodec/allcodecs.c
-```
-
-**Step 4 — Diff the new FFmpeg version against the overlay files:**
-
-Compare the vanilla FFmpeg 7.0 files against your overlay to find what changed:
+**2. Clone and inspect the new release.**
 
 ```bash
-diff ffmpeg7.0/configure 7.0/configure
-diff ffmpeg7.0/libavcodec/Makefile 7.0/libavcodec/Makefile
-diff ffmpeg7.0/libavcodec/allcodecs.c 7.0/libavcodec/allcodecs.c
+scripts/clone-ffmpeg.sh 9.0          # clones release/9.0 into $FFMPEG_SRC_DIR
 ```
 
-**Step 5 — Update overlay files to match new FFmpeg version:**
+**3. Check the `scripts/ffpatch.sh` anchors.** `ffpatch.sh` is the single source
+of truth for patching (`update_patch.sh` generates the committed patches from
+it). It reads `libavcodec/version.h` / `version_major.h`, then uses `sed` against
+anchor strings in `configure`, `libavcodec/Makefile`, `libavcodec/allcodecs.c`,
+`libavutil/` hwcontext files and `libavfilter/` (`allfilters.c`, FFFilter from
+libavfilter 11). Run it on the fresh tree; a failure names the file whose anchor
+moved. Fix the `sed` expression, and keep it working for every older version too.
 
-The overlay files are essentially copies of the original FFmpeg files with nvmpi entries added. You need to:
+**4. Update the common codec sources if the API changed.** Edit
+`ffmpeg/dev/common/libavcodec/` (`nvmpi_enc.c`, `nvmpi_dec.c`, ...) and
+`common/libavfilter/`. Prefer feature detection (`#ifndef SYMBOL`) over
+`MAJOR/MINOR` arithmetic: MINOR resets to 0 on a MAJOR bump, so
+`>=62 && >=11` breaks at 63.0. Comment every guard with the FFmpeg version it
+handles. Only if a configure/Makefile/allcodecs difference cannot be expressed in
+`ffpatch.sh` is a per-version overlay (`ffmpeg/dev/<ver>/`, today only `6.0`) needed.
 
-- Start from the vanilla FFmpeg 7.0 files
-- Add the same nvmpi entries that exist in the 6.0 overlay
-- Check if the codec interface changed (e.g., `AVCodec` → `FFCodec` transition happened at version 60)
-
-Key things to check:
-
-- Has `HWACCEL_LIBRARY_LIST` moved or been renamed in configure?
-- Has the `allcodecs.c` extern format changed?
-- Has the Makefile section where codec objects are listed been restructured?
-- Does `libavcodec/version.h` or `version_major.h` report a new major version?
-
-**Step 6 — Check if common codec files need updates:**
-
-Look at `ffmpeg/dev/common/libavcodec/nvmpi_enc.c` and `nvmpi_dec.c` for version checks. If FFmpeg 7.0 introduces API changes (renamed functions, new required fields), add appropriate `#if` guards:
-
-```c
-#if LIBAVCODEC_VERSION_MAJOR >= XX
-    // new API
-#else
-    // old API
-#endif
-```
-
-**Step 7 — Update `scripts/ffpatch.sh`:**
-
-The runtime patching script (`scripts/ffpatch.sh`) uses `sed` with anchors based on existing FFmpeg text. If FFmpeg 7.0 changed the text around insertion points (e.g., the line `--disable-videotoolbox` that anchors `--enable-nvmpi`), update the corresponding `sed` command.
-
-Check each `sed` anchor still exists in the new version:
+**5. Regenerate and build-validate the patches.**
 
 ```bash
-grep -n 'disable-videotoolbox' ffmpeg7.0/configure
-grep -n 'h264_nvenc_encoder_deps' ffmpeg7.0/configure
-grep -n 'CONFIG_H264_CUVID_DECODER' ffmpeg7.0/libavcodec/Makefile
+./ffmpeg/dev/update_patch.sh   # writes ffmpeg/patches/ffmpeg9.0_nvmpi.patch (never hand-edit)
+./ffmpeg/dev/try_build.sh      # ./configure --enable-nvmpi && make for every version
 ```
 
-**Step 8 — Register the new version with the dev scripts:**
+Commit the source edits and the regenerated patches together.
 
-`update_patch.sh`, `copy_files.sh`, and `try_build.sh` each iterate over a
-single `VERSIONS` list. Add the new version there:
+**6. Update `.gitlab-ci.yml`** (see the comment "To add a new FFmpeg version" in the file):
 
-```bash
-# In ffmpeg/dev/update_patch.sh, copy_files.sh, and try_build.sh:
-VERSIONS="6.0 6.1 7.0 7.1 8.0 8.1"
-```
+- `ffmpeg:jp6` and `dist:jp6`, `dist:jp5` `FFVER` matrices get `"9.0"`
+  (`ffmpeg:jp5` is a compile check on the oldest and newest version only: move
+  its newest entry to `9.0` if the newest version changes).
+- New jobs `test:stub:ffmpeg-9.0` (extends `.stub-test`, `needs` the matching
+  `ffmpeg:jp6` entry plus `nvmpi-mock:jp6`), `test:hw-fast:ffmpeg-9.0` (extends
+  `.hw-fast`) and `test:hw-full:ffmpeg-9.0` (extends `.hw-full-twin`), each with
+  a `needs:` on its own build. If 9.0 becomes the full-tier carrier of its
+  wrapper path (replacing 8.1), give it `.hw-full` and demote 8.1 to a
+  fast job plus `.hw-full-twin` twin.
+- `release:test:ffmpeg-9.0` (extends `test:hw-full:ffmpeg-9.0` and
+  `.release-gate-job`), and add it to `.release-gate` and to the `release` job's
+  `needs`.
+- `HW_SUITES_EXCLUDE` and `MOCK_SUITES` do not change.
+- Lint with `glab ci lint`.
 
-The scripts handle cloning, patching (via `scripts/ffpatch.sh`), copying
-overlays, and writing `ffmpeg/patches/ffmpeg7.0_nvmpi.patch` automatically —
-no per-version code to add.
+**7. Validate.** `./test/smoke-all.sh -v "9.0"` for the new version, then
+`HW_SUITES="..." ./test/hw-all.sh` for one suite while iterating. See
+[Testing](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing). The MR
+pipeline validates the whole matrix, see
+[GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI).
 
-#### Step 9 — (covered by Step 8)
+**8. Documentation.** README and wiki: [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility)
+(FFmpeg Support), the wrapper-paths table below, FAQ-Versions-and-Compatibility,
+Build-and-Install if it lists versions, and the `Supported FFmpeg versions` line
+in `CLAUDE.md`. `CHANGELOG.md` is regenerated at release time only; never edit it by hand.
 
-`try_build.sh` builds every version in the same `VERSIONS` list, so no extra
-change is needed.
-
-**Step 10 — Test the full pipeline:**
-
-```bash
-cd ffmpeg/dev
-./update_patch.sh   # generates patches
-./try_build.sh      # builds all versions
-```
+**Dropping a version?** Mark it **retired** (do not delete the text): keep a
+"Retired FFmpeg versions" entry in Compatibility with a pointer to the last
+release that contained it, and remove it from the version lists and CI jobs above.
 
 ### Testing Patches Locally
 
@@ -576,6 +558,8 @@ Hardware testing uses `test/hw-all.sh`, which auto-discovers and runs every per-
 JETSON_VARIANT=orin-nano ./test/hw-all.sh
 HW_SUITES="decoder-chunk encoder-gop" ./test/hw-all.sh   # subset
 ```
+
+How these suites are tiered and scheduled in CI (`HW_TIER`, `test:stub`, `test:hw-fast`, `test:hw-full`, weekly full run, release gate) is described on the [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI) page.
 
 The full cross-version matrix (build libnvmpi + patch + build + hw-all for every supported FFmpeg version) is run via `test/smoke-all.sh`. See [test/README.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing) for the authoritative suite list, conventions, and how to add a new suite.
 
@@ -674,7 +658,7 @@ rename at libavcodec 62.11.
 | 8.0 | 62.11  | ✓ | **B** |
 | 8.1 | 62.xx  | ✓ | B |
 
-CI builds and hw-tests all six versions. The path column documents *why*
+CI builds and hw-tests all six versions (see [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI)). The path column documents *why*
 6.0–7.1 compile wrapper-identical code — useful when triaging a failure (a
 path-B-only regression points at the `AV_PROFILE` guard).
 
