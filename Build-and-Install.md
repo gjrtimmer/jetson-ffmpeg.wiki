@@ -32,10 +32,12 @@ Complete instructions for building and installing jetson-ffmpeg on NVIDIA Jetson
 ## Step 1: Install libnvmpi
 
 Take a **released** jetson-nvmpi package that matches your JetPack (JetPack 6:
-`l4tr36.4.0` / `~jp6`, JetPack 5: `l4tr35.4.1` / `~jp5`). Each release publishes
-(generic package registry):
+`l4tr36.4.0` / `jp6`, JetPack 5: `l4tr35.4.1` / `jp5`). Each release is public on
+[GitHub](https://github.com/gjrtimmer/jetson-nvmpi/releases) (no login needed) and
+also in the GitLab generic package registry (internal) with:
 
-- `libnvmpi1_<ver>-1~jp6_arm64.deb` and `libnvmpi-dev_<ver>-1~jp6_arm64.deb` (and `~jp5`)
+- `libnvmpi1_<ver>-1.jp6_arm64.deb` and `libnvmpi-dev_<ver>-1.jp6_arm64.deb` (and `jp5`);
+  the GitLab registry names them `~jp6` / `~jp5`, GitHub cannot store `~`
 - `jetson-nvmpi_<ver>_l4tr36.4.0_aarch64.tar.gz` (and `..._l4tr35.4.1_...`) holding
   `lib/libnvmpi.so*`, `include/nvmpi.h`, `lib/pkgconfig/nvmpi.pc`
 
@@ -43,7 +45,7 @@ Take a **released** jetson-nvmpi package that matches your JetPack (JetPack 6:
 for code that links libnvmpi directly.
 
 ```bash
-sudo apt install ./libnvmpi1_<ver>-1~jp6_arm64.deb
+sudo apt install ./libnvmpi1_<ver>-1.jp6_arm64.deb
 ```
 
 FFmpeg dlopens `libnvmpi.so.1` first and falls back to the unversioned
@@ -52,14 +54,16 @@ FFmpeg dlopens `libnvmpi.so.1` first and falls back to the unversioned
 **Tarball into a prefix** (no root, local development, CI):
 
 ```bash
-scripts/fetch-nvmpi.sh --version 4.0.0 --l4t r36.4.0 --dest ~/nvmpi
+scripts/fetch-nvmpi.sh --version 4.0.1 --l4t r36.4.0 --dest ~/nvmpi
 export LD_LIBRARY_PATH=~/nvmpi/lib:$LD_LIBRARY_PATH
 ```
 
-`fetch-nvmpi.sh` needs a GitLab token for the (internal) package registry
-(`GITLAB_TOKEN` or `--token`; in CI the job token is used) and verifies the
-archive (registry sha256 when readable, plus a file-list check). Or download the
-tarball from the release page and unpack it with `tar --strip-components=1`.
+`fetch-nvmpi.sh` downloads the public GitHub release asset by default (no token)
+and verifies it against the sha256 digest GitHub records for the asset, plus a
+file-list check. `--source gitlab` uses the internal package registry instead
+(`GITLAB_TOKEN` or `--token`); in CI the job token is used and GitLab is tried
+first, with GitHub as the fallback. Or download the tarball from the release page
+and unpack it with `tar --strip-components=1`.
 
 **Version pin:** the version this repository's CI tests, and bundles into
 release archives, is `NVMPI_VERSION` in `.gitlab-ci.yml`.

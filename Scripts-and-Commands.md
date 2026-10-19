@@ -83,14 +83,15 @@ build --ffmpeg /path/to/ffmpeg                     # patch+build an existing che
 ## `scripts/fetch-nvmpi.sh` — download libnvmpi
 
 Downloads a **released** jetson-nvmpi package tarball
-(`jetson-nvmpi_<ver>_l4t<tag>_aarch64.tar.gz`, GitLab generic package registry of
-project `timmertech/jetson-nvmpi`), verifies it (sha256 from the registry when it
-can be read, plus a check that the archive carries `libnvmpi.so`, `libnvmpi.so.1`
-and `nvmpi.h`) and unpacks `lib/` and `include/` into a prefix. CI uses it for the
-`nvmpi:fetch:*` jobs and the `dist` bundles.
+(`jetson-nvmpi_<ver>_l4t<tag>_aarch64.tar.gz`) from the public GitHub release of
+`gjrtimmer/jetson-nvmpi` or the GitLab generic package registry of
+`timmertech/jetson-nvmpi`, verifies it (sha256 from the GitHub asset digest or the
+registry record when readable, plus a check that the archive carries
+`libnvmpi.so`, `libnvmpi.so.1` and `nvmpi.h`) and unpacks `lib/` and `include/`
+into a prefix. CI uses it for the `nvmpi:fetch:*` jobs and the `dist` bundles.
 
 ```bash
-scripts/fetch-nvmpi.sh --version 4.0.0 [--l4t r36.4.0|r35.4.1] --dest DIR [--token TOKEN]
+scripts/fetch-nvmpi.sh --version 4.0.1 [--l4t r36.4.0|r35.4.1] --dest DIR [--source auto|github|gitlab] [--token TOKEN]
 ```
 
 | Option | Description |
@@ -98,14 +99,23 @@ scripts/fetch-nvmpi.sh --version 4.0.0 [--l4t r36.4.0|r35.4.1] --dest DIR [--tok
 | `--version VER` | jetson-nvmpi release (default: `$NVMPI_VERSION`) |
 | `--l4t TAG` | `r36.4.0` (JetPack 6, default) or `r35.4.1` (JetPack 5) |
 | `--dest DIR` | Prefix to unpack into |
-| `--token TOKEN` | API token (default: `$CI_JOB_TOKEN` in CI, else `$GITLAB_TOKEN`); never printed |
+| `--source SRC` | `auto` (default, or `$NVMPI_SOURCE`), `github` or `gitlab` |
+| `--token TOKEN` | GitLab API token (default: `$CI_JOB_TOKEN` in CI, else `$GITLAB_TOKEN`); never printed, never sent to GitHub |
 
-Environment: `CI_API_V4_URL` (API base), `NVMPI_PROJECT_ID` (default `515`). Uses
-curl or wget (the CI builder images ship wget only).
+**Source selection (`auto`):** outside CI, GitHub first (public, no token), GitLab
+only as fallback and only when a token exists. In CI (`CI_JOB_TOKEN` set), GitLab
+first (allowlisted job token, same network as the runners), GitHub as fallback.
+`--source github|gitlab` forces one source with no fallback.
+
+Environment: `CI_API_V4_URL` (API base), `NVMPI_PROJECT_ID` (default `515`),
+`NVMPI_GITHUB_REPO` (default `gjrtimmer/jetson-nvmpi`). Uses curl or wget (the CI
+builder images ship wget only).
 
 **Bumping the pinned libnvmpi:** set `NVMPI_VERSION` in `.gitlab-ci.yml` to the new
-release (both tarballs must exist), open an MR. That one value drives the fetch
-jobs, the nvmpi mock (built from the `v<version>` tag), and the release bundles.
+release (both tarballs must exist), open an MR. That value drives the fetch jobs
+and the release bundles. The nvmpi mock is built from `NVMPI_MOCK_REF`, which
+defaults to the `v<version>` tag; set it to a jetson-nvmpi commit SHA to take an
+unreleased mock fix independent of the release pin.
 
 ---
 
