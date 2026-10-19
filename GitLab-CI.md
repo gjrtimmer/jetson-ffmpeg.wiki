@@ -112,9 +112,14 @@ The CI `before_script` already handles this fallback.
 
 ## Docker Image Builds
 
-CI Docker images (builder, l4t-jetpack, release-tools) are gated behind the `BUILD_IMAGES` CI variable. Set `BUILD_IMAGES=true` in a pipeline to trigger image rebuilds — Dockerfile changes alone no longer auto-trigger builds.
+CI images (builders, hardware runtime, release tools) are built by the separate
+`timmertech/jetson-builder` project and pinned here as immutable tags
+(`JETSON_BUILDER_SHA` in `.gitlab-ci.yml`). The old `BUILD_IMAGES` variable is
+gone. See [Scripts and Commands](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scripts-and-Commands#ci-builder-images-separate-repo).
 
-See [Scripts and Commands — build-images.sh](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scripts-and-Commands#scriptsbuild-imagessh--build-ci-docker-images-locally) for building images locally.
+## Scheduled pipelines
+
+A weekly schedule (Sunday 02:00) runs the full hardware tier (`HW_TIER=full`) on `main`. There is no image-build schedule any more.
 
 ## File Reference
 

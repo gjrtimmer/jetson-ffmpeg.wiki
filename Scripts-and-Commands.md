@@ -24,7 +24,6 @@ need to `cd` anywhere first.
 | _(test)_ | `test/smoke-all.sh` | Full build + hw-all across **all** versions |
 | _(release)_ | `scripts/package.sh` | Stage a build prefix into a versioned archive + `install.sh` |
 | _(release/CI)_ | `scripts/release.sh` | Changelog + GitLab Release + GitHub mirror (see [RELEASE.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Release-Process)) |
-| _(images)_ | `scripts/build-images.sh` | Build, flatten, and push CI Docker images from a local machine |
 
 The aliases are defined in [`.devcontainer/bashrc`](../.devcontainer/bashrc),
 which `postCreateCommand` concatenates into `~/.bashrc`, so they are present in
@@ -241,57 +240,32 @@ run for many minutes.
 
 ---
 
-## `scripts/build-images.sh` — build CI Docker images locally
+## CI builder images (separate repo)
 
-Builds and pushes the CI Docker images from a local machine (e.g. a Mac with
-Apple Silicon). This is the preferred way to update CI images — it is
-significantly faster than the in-cluster buildkit pipeline.
+The CI builder, hardware runtime and release-tools images are **not** built in
+this repository any more (`scripts/build-images.sh` and `ci/` were removed).
+They are built and published by the private GitLab project
+`timmertech/jetson-builder`.
 
-### Images
+| Image | Purpose |
+|-------|---------|
+| `jetson-ffmpeg-builder:r36.4.0-<sha8>` | JP6 build image (all build deps, ccache) |
+| `jetson-ffmpeg-builder-jp5:r35.4.1-<sha8>` | JP5 compile-check image (ccache) |
+| `l4t-jetpack6:r36.4.0-<sha8>` | JP6 hardware-test runtime |
+| `jetson-ffmpeg-release-tools:latest-<sha8>` | Release stage tooling (git-cliff, gh, release-cli) |
 
-| Image | Dockerfile | Purpose |
-|-------|-----------|---------|
-| `l4t-jetpack` | `ci/l4t-jetpack.Dockerfile` | Thin wrapper over NVIDIA's `nvcr.io/nvidia/l4t-jetpack` with a dpkg conffile fix for non-interactive installs |
-| `builder` | `ci/builder.Dockerfile` | Full CI builder: l4t-jetpack base + all build dependencies pre-installed |
-| `release-tools` | `ci/release-tools.Dockerfile` | Release stage tooling: git-cliff, gh CLI, release-cli |
+Tags are **immutable**: `<tag>-<sha8>` where `<sha8>` is the jetson-builder
+commit that built them. `.gitlab-ci.yml` pins one `JETSON_BUILDER_SHA`
+variable and pulls with `pull_policy: if-not-present`. To adopt new images,
+merge the change in jetson-builder, wait for its pipeline, then bump
+`JETSON_BUILDER_SHA` in a PR here.
 
-The builder image depends on l4t-jetpack — always build l4t-jetpack first (the
-script handles this automatically when building `all`).
+### ccache
 
-### Registries
-
-Each image is pushed to both:
-
-- **Harbor**: `harbor.local/jetson/...` — used by CI via `pull_policy: always`
-- **DockerHub**: `docker.io/$DOCKERHUB_USERNAME/...` — public mirror
-
-### Usage
-
-```bash
-# Build + push all images (requires DOCKERHUB_USERNAME)
-DOCKERHUB_USERNAME=myuser scripts/build-images.sh
-
-# Only rebuild l4t-jetpack
-scripts/build-images.sh l4t-jetpack
-
-# Build without pushing (local testing)
-scripts/build-images.sh --no-push
-
-# Build for a different L4T version
-scripts/build-images.sh --l4t-tag r36.5.0
-
-# Preview commands without executing
-scripts/build-images.sh --dry-run
-```
-
-### When to rebuild
-
-Rebuild images when:
-
-- Upgrading the L4T / JetPack version (`--l4t-tag`)
-- Changing `ci/l4t-jetpack.Dockerfile` or `ci/builder.Dockerfile`
-- Adding or removing build dependencies in `ci/builder.Dockerfile`
-
-CI also builds these images on scheduled pipelines (`.gitlab-ci.yml` docker
-component jobs), but the in-cluster buildkit build is much slower due to layer
-extraction overhead.
+Both builder images ship ccache. Build jobs set `CCACHE_DIR`
+(`$CI_PROJECT_DIR/.ccache`), `CCACHE_BASEDIR`, `CCACHE_COMPILERCHECK=content`,
+`CCACHE_MAXSIZE=500M` and `CCACHE_COMPRESS=1`, keep one cache per job
+(`ccache-$CI_JOB_NAME_SLUG`), wrap FFmpeg's compiler (`--cc="ccache gcc"`) and
+the nvmpi CMake build (`CMAKE_*_COMPILER_LAUNCHER=ccache`), and print
+`ccache -s` at the end. Caches are separated between protected and
+unprotected branches, so the cache on `main` warms after its first pipeline.
