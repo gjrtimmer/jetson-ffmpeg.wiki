@@ -23,11 +23,43 @@ This means:
 | ----- | ------ | ------------ | :----------: |
 | **build** | `nvmpi:jp6`, `nvmpi:jp5` | Compile libnvmpi with stubs (`WITH_STUBS=ON`) | No |
 | **build** | `ffmpeg:jp6` (matrix: 6.0–8.1), `ffmpeg:jp5` (matrix) | Clone FFmpeg, patch, configure and build with nvmpi | No |
-| **test** | `test:ffmpeg-<ver>:jp6` | Hardware encode/decode — one job per FFmpeg version × Jetson variant | **Yes** |
+| **test:hw-fast** | `test:hw-fast:ffmpeg-<ver>` | Hardware suites minus the stress/soak set, 10 min timeout | **Yes** |
+| **test:hw-full** | `test:hw-full:ffmpeg-<ver>` | All hardware suites incl. stress/soak, 30 min timeout | **Yes** |
 | **dist** | `dist:jp6` (matrix), `dist:jp5` (matrix) | Build release archives with libnvmpi + FFmpeg (tag pipelines only) | No |
 | **release** | `release` | Generate changelog, create GitLab + GitHub releases (tag pipelines only) | No |
 
 Each test job reuses its version's build artifact, so the Jetson runner does not rebuild. Build jobs use `parallel:matrix` — a single job definition covers all FFmpeg versions, replacing the previous 7+ individual per-version jobs. Why one job per version (and why 6.0–7.1 compile identical wrapper code) is explained in the "Wrapper code paths by FFmpeg version" table in [Development Guide](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Development-Guide#wrapper-code-paths-by-ffmpeg-version).
+
+## Test stages, job names and failure behavior
+
+The hardware tests are split into two stages that show the tier in both the
+stage and the job name:
+
+| Stage | Jobs | Runs |
+| ----- | ---- | ---- |
+| `test:hw-fast` | `test:hw-fast:ffmpeg-6.0`, `-6.1`, `-7.0`, `-8.0` | every MR (`HW_TIER=tiered`) |
+| `test:hw-full` | `test:hw-full:ffmpeg-7.1`, `-8.1` (always when `HW_TIER` is not `none`); `test:hw-full:ffmpeg-6.0`, `-6.1`, `-7.0`, `-8.0` (twins, `HW_TIER=full` only) | MRs (7.1/8.1), weekly schedule and manual full runs (all versions) |
+
+- **`needs:` flow.** Every test job `needs:` exactly its own `ffmpeg:jp6` build
+  (matrix entry), so it starts the moment that build finishes. The stages are
+  only visual grouping and do not make jobs wait for each other.
+- **Hardware invariant.** The fast tier excludes only the stress/soak suites
+  (`HW_SUITES_EXCLUDE` in `.gitlab-ci.yml`). Every functional suite and every
+  driver-quirk guard still runs on the Orin for every FFmpeg version in every
+  MR pipeline. Mock tests are additive and never replace a hardware run.
+- **`workflow: auto_cancel: on_job_failure: all`.** When any job fails, GitLab
+  cancels the remaining pending and running jobs of that pipeline, so a broken
+  build does not leave the shared Orin working through doomed hardware jobs.
+  Needs GitLab 16.10 or newer (the instance runs 19.4).
+- **Weekly full run.** The schedule runs `HW_TIER=full` on `main` every Sunday
+  02:00 (never nightly). To run a full-tier pipeline by hand: *Build > Pipelines
+  > New pipeline*, set `HW_TIER=full`.
+- **Suite runner (`test/hw-all.sh`).** Suites run in sorted order (smoke
+  first). All shared input samples are generated once per job (`gen-all`).
+  Each suite has a wall-clock budget (`HW_SUITE_TIMEOUT`, default 600 s) and is
+  hard-killed with `timeout -k` when it hangs; processes left in D-state
+  (driver-stuck) are listed right then and again at the end. The result block
+  shows verdict and seconds per suite. See [Testing](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing#common-library-testlibcommonsh).
 
 ## Adding a New Hardware Variant
 
@@ -47,7 +79,7 @@ Follow the guide matching your environment:
 ### Step 3: Add the variant to the CI matrix
 
 In `.gitlab-ci.yml`, add your variant to the shared `.hw-test` parallel matrix
-(the `test:ffmpeg-*:jp6` jobs all inherit it via the `&hw-test` anchor, so one
+(the `test:hw-fast:*` and `test:hw-full:*` jobs all inherit it via `.hw-test`, so one
 edit covers every version):
 
 ```yaml

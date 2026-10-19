@@ -110,12 +110,30 @@ runner changes: drop an executable `hw-{area}-{case}.sh` into this directory.
 - **Suites ship with their feature**: a feature PR is not complete without the
   suite that guards it (tracked in [#27](https://github.com/gjrtimmer/jetson-ffmpeg/issues/27)).
 
+## Common library (`test/lib/common.sh`)
+
+Every suite sources `test/lib/common.sh` (which also loads `gen-samples.sh`):
+
+| Helper | Purpose |
+| ------ | ------- |
+| `run_ff [-T secs] ARGS` | ffmpeg under a per-call `timeout -k` (default 60 s, `FF_TIMEOUT`), one retry on a signal-kill; output in `FF_OUT`, rc in `FF_RC` |
+| `run_ff_must LABEL ARGS` | `run_ff` plus FAIL with the last 15 output lines on timeout, crash or error |
+| `assert_frames MIN [label]` | frame counter in `FF_OUT` must reach MIN |
+| `packet_count FILE` | demuxed video packets of a file |
+| `has_codec enc\|dec NAME` | is the codec compiled in? |
+| `device_health [label]` | known-good decode after a stress loop; FAIL if the V4L2 device is stuck |
+| `ensure_sample VAR GEN [secs]` | generate a sample only when missing (standalone runs) |
+
+`hw-all.sh` calls `gen-all` once per job, so suites never regenerate shared
+samples. Suites must not open-code signal retries, `frame=` greps or codec
+probes any more. `.shellcheckrc` enables `external-sources`, so all test
+scripts are shellcheck-clean with plain `shellcheck`.
+
 ## Where these run
 
-- **GitLab CI** (`.gitlab-ci.yml`): one `test:ffmpeg-<ver>:jp6` (and
-  `:jp5`) job per supported FFmpeg version, each executing `test/hw-all.sh`
-  on the Jetson runner matrix. Tests run on both JP6 (L4T r36.x) and JP5
-  (L4T r35.x) parallel matrices.
+- **GitLab CI** (`.gitlab-ci.yml`): `test:hw-fast:ffmpeg-<ver>` and
+  `test:hw-full:ffmpeg-<ver>` jobs, each executing `test/hw-all.sh` on the
+  Jetson runner matrix (see [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI#test-stages-job-names-and-failure-behavior)).
 - **GitHub Actions** (`.github/workflows/ci.yml`): same shape, manual-only.
 - **`smoke-all.sh`**: local pre-push gate — nothing gets pushed without a
   green cross-version matrix.
