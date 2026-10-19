@@ -1,6 +1,6 @@
 # GitHub Actions CI
 
-This project uses GitHub Actions to build the nvmpi library, patch and compile ffmpeg across multiple versions, and run hardware encode/decode tests on NVIDIA Jetson hardware via self-hosted runners.
+This project uses GitHub Actions to patch and compile ffmpeg across multiple versions, and run hardware encode/decode tests on NVIDIA Jetson hardware via self-hosted runners.
 
 The GitHub remote is at `https://github.com/gjrtimmer/jetson-ffmpeg.git`.
 
@@ -13,7 +13,7 @@ The GitHub remote is at `https://github.com/gjrtimmer/jetson-ffmpeg.git`.
 
 This means:
 
-- **Build and patch** jobs run on **GitHub-hosted runners** (no GPU needed, stubs build).
+- **Build and patch** jobs run on **GitHub-hosted runners** (no GPU needed).
 - **HW test** jobs run once per variant listed in the CI matrix, targeting self-hosted runners with `jetson` + `<variant>` labels.
 - Adding new hardware = request access, register a self-hosted runner with labels `jetson, <variant>`, add a matrix entry.
 
@@ -28,7 +28,6 @@ This means:
 
 | Job | What it does | Runner |
 | --- | ------------ | ------ |
-| **build** | Compile nvmpi library with stubs (`WITH_STUBS=ON`) | `ubuntu-latest` |
 | **patch** | Clone ffmpeg (matrix: 4.2, 4.4, 6.0, 6.1, 7.0, 7.1, 8.0), apply `scripts/ffpatch.sh`, build | `ubuntu-latest` |
 | **hw-test** | Hardware encode/decode smoke test per Jetson variant | `self-hosted, jetson, <variant>` |
 
@@ -107,7 +106,7 @@ The `l4t-jetpack` container image should include it. The workflow installs it as
 | ---- | ------- |
 | `.github/workflows/ci.yml` | GitHub Actions workflow with hardware variant matrix |
 | `test/hw-test.sh` | Hardware encode/decode smoke test (runs per variant) |
-| `scripts/build.sh` | Build/install libnvmpi (auto-detects stubs vs Jetson) |
+| `scripts/build.sh` | Patch + build FFmpeg with nvmpi (libnvmpi comes from jetson-nvmpi) |
 | `scripts/ffpatch.sh` | Patches ffmpeg source with nvmpi codec support |
 | `ffmpeg/patches/` | Static patch files for older ffmpeg versions |
 | [GitHub Runner Kubernetes](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitHub-Runner-Kubernetes) | Runner setup guide for Kubernetes |

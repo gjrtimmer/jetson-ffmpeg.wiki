@@ -35,9 +35,8 @@ engines (NVDEC/NVENC/VIC) actually engaged.
 | `hw-perf-mode.sh` | suite | Max-perf mode verification: `nvpmodel`/`jetson_clocks` engaged, throughput meets minimum threshold |
 | `hw-soak-decode.sh` | suite | CPU regression guard (30 s): repeated decode iterations, CPU% measured per iteration (whole-run user+sys / wall); fails on average above `SOAK_CPU_MAX` or drift (late minus early quarter) above `SOAK_DRIFT_MAX`. Only suite excluded from the fast tier |
 | `gen-samples.sh` | helpers | Input-sample paths + generators (sourced by suites, never executed) |
-| `smoke-all.sh` | harness | Full cross-version matrix: builds libnvmpi, then patch→configure→build→`hw-all.sh` for **every** supported FFmpeg version |
-| `unit/test_bufpool.cpp` | unit test | NVMPI_bufPool blocking dequeue, shutdown, reset, concurrent stress (no Jetson required; build with `-DBUILD_TESTING=ON`) |
-| `api/test_api.c` | api test | libnvmpi public C API smoke: create/close lifecycle for all decoder codecs and encoder, rapid lifecycle ×50 (no FFmpeg required; build with `-DBUILD_TESTING=ON`) |
+| `smoke-all.sh` | harness | Full cross-version matrix (needs an installed libnvmpi or `--nvmpi-prefix`): patch→configure→build→`hw-all.sh` for **every** supported FFmpeg version |
+| _(moved)_ | libnvmpi unit tests (`test_bufpool`) and the C API test (`test_api`) now live in jetson-nvmpi (`test/unit`, `test/api`; last in-tree: v3.10.0) |
 
 All codec and feature suites are shipped. Additional suites may be added for future features.
 

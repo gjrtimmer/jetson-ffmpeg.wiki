@@ -13,7 +13,8 @@ need to `cd` anywhere first.
 
 | Alias (dev container) | Script | Purpose |
 |-----------------------|--------|---------|
-| `build` | `scripts/build.sh` | Build / install libnvmpi (and, with `--ffmpeg <ver>`, a full FFmpeg) |
+| `build` | `scripts/build.sh` | Patch and build a full FFmpeg with nvmpi (`--ffmpeg <ver>`); libnvmpi comes from jetson-nvmpi |
+| _(util)_ | `scripts/fetch-nvmpi.sh` | Download + verify a released jetson-nvmpi package (libnvmpi) into a prefix |
 | `ffpatch` | `scripts/ffpatch.sh` | Patch a vanilla FFmpeg source tree |
 | `update-patch` | `ffmpeg/dev/update_patch.sh` | Regenerate the committed FFmpeg patches |
 | `try-build` | `ffmpeg/dev/try_build.sh` | Build-validate every supported FFmpeg version |
@@ -32,65 +33,79 @@ every freshly created dev container. They reference `JETSON_FFMPEG_ROOT`
 
 ---
 
-## `scripts/build.sh` — build libnvmpi (and optionally FFmpeg)
+## `scripts/build.sh` — patch and build FFmpeg
 
-Wraps the CMake build documented in [BUILD.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install). By default it builds
-libnvmpi against the real Jetson Multimedia API libraries; if those are not
-present (e.g. building off-Jetson or in CI) it automatically falls back to the
-stubs in `stubs/` so the library still compiles (but is **not** runnable).
+Patches an FFmpeg tree with `ffpatch.sh`, configures it with `--enable-nvmpi`
+and builds it. This is the quick way to build a specific version end-to-end.
 
-With `--ffmpeg <ver|path>` it goes further — after building + installing
-libnvmpi it clones (or reuses) that FFmpeg version, patches it with
-`ffpatch.sh`, configures with `--enable-nvmpi`, and builds it. This is the
-quick way to build a specific version end-to-end.
+**libnvmpi is not built here.** It lives in
+[jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi) (the in-repo CMake
+build, `--stubs`, `--package`, `--prefix`, `--build-dir`, `--clean` options were
+removed; last in-tree version: v3.10.0). FFmpeg dlopens libnvmpi, so the build
+needs no libnvmpi headers or libraries; running it needs one, from:
+
+- the `libnvmpi1` deb of a jetson-nvmpi release (`sudo apt install ./libnvmpi1_*.deb`), or
+- a release tarball unpacked with [`fetch-nvmpi.sh`](#scriptsfetch-nvmpish--download-libnvmpi), passed via `--nvmpi-prefix`.
 
 ```bash
-scripts/build.sh [options]
+scripts/build.sh --ffmpeg VER|PATH [options]
 ```
 
 | Option | Description |
 |--------|-------------|
-| `--stubs` | Force linking against `stubs/` (`-DWITH_STUBS=ON`) |
-| `--no-stubs` | Force linking against the real Jetson libraries |
-| `--install` | Run the install step (uses `sudo` if not root) + `ldconfig` |
-| `--clean` | Remove the build directory before configuring |
-| `--build-dir DIR` | Build directory (default: `<repo>/build`) |
-| `--prefix DIR` | `CMAKE_INSTALL_PREFIX` (default: CMake default, `/usr/local`) |
-| `--build-type TYPE` | `CMAKE_BUILD_TYPE` (default: `Release`) |
-| `-j N` / `-jN` | Parallel build jobs (default: `nproc`) |
-| `-h`, `--help` | Show usage |
-
-FFmpeg options (only meaningful with `--ffmpeg`):
-
-| Option | Description |
-|--------|-------------|
-| `--ffmpeg VER\|PATH` | Also build FFmpeg with nvmpi. `VER` (e.g. `7.1`) is cloned; a `PATH` to an existing tree is patched in place. Implies installing libnvmpi. |
+| `--ffmpeg VER\|PATH` | FFmpeg to build (required). `VER` (e.g. `7.1`) is cloned; a `PATH` to an existing tree is patched in place. |
+| `--nvmpi-prefix DIR` | Prefix with an installed libnvmpi (`lib/`, optional `lib/pkgconfig`); put on `LD_LIBRARY_PATH` / `PKG_CONFIG_PATH`. Default: the system libnvmpi. |
+| `--install` | `make install` FFmpeg (uses `sudo` if not root) + `ldconfig` |
 | `--ffmpeg-dir DIR` | Where to clone FFmpeg (default: `$FFMPEG_SRC_DIR`, else `$HOME/ffmpeg-build`) |
 | `--ffmpeg-prefix DIR` | FFmpeg `--prefix` used when `--install` is given |
 | `--ffmpeg-args "ARGS"` | Extra `./configure` args appended to the FFmpeg defaults |
 | `--no-libx264` | Drop the default FFmpeg `--enable-gpl --enable-libx264` |
-| `--package` | Run CPack to produce a `.deb` after building |
 | `--no-libx265` | Drop the default `--enable-libx265` (when present) from FFmpeg configure |
-
-The `JETSON_MULTIMEDIA_API_DIR` and `JETSON_MULTIMEDIA_LIB_DIR` environment
-variables override the paths used for stub auto-detection.
+| `-j N` / `-jN` | Parallel build jobs (default: `nproc`) |
+| `-h`, `--help` | Show usage |
 
 Examples:
 
 ```bash
-build                       # libnvmpi only (native, or stubs off-Jetson)
-build --install             # libnvmpi installed system-wide
-build --stubs --clean       # fresh stubs build (CI / non-Jetson)
-build --prefix ~/_nvmpi     # install libnvmpi into a custom prefix
-build --ffmpeg 7.1          # libnvmpi + FFmpeg 7.1 with nvmpi (quick version build)
-build --ffmpeg 8.0 --install            # also 'make install' the ffmpeg
-build --ffmpeg /path/to/ffmpeg          # patch+build an existing checkout
+build --ffmpeg 7.1                                 # FFmpeg 7.1 with nvmpi, system libnvmpi
+build --ffmpeg 7.1 --nvmpi-prefix ~/nvmpi          # libnvmpi from a fetched tarball
+build --ffmpeg 8.0 --install                       # also 'make install' the ffmpeg
+build --ffmpeg /path/to/ffmpeg                     # patch+build an existing checkout
 ```
 
 > Default FFmpeg configure flags: `--enable-nvmpi --enable-gpl --enable-libx264
 > --disable-doc`. For full control of the FFmpeg build (custom flags, multiple
 > versions, hardware verification) use [`test/smoke-all.sh`](#testsmoke-allsh--full-cross-version-smoke-test)
 > or run `ffpatch.sh` + `./configure` by hand.
+
+---
+
+## `scripts/fetch-nvmpi.sh` — download libnvmpi
+
+Downloads a **released** jetson-nvmpi package tarball
+(`jetson-nvmpi_<ver>_l4t<tag>_aarch64.tar.gz`, GitLab generic package registry of
+project `timmertech/jetson-nvmpi`), verifies it (sha256 from the registry when it
+can be read, plus a check that the archive carries `libnvmpi.so`, `libnvmpi.so.1`
+and `nvmpi.h`) and unpacks `lib/` and `include/` into a prefix. CI uses it for the
+`nvmpi:fetch:*` jobs and the `dist` bundles.
+
+```bash
+scripts/fetch-nvmpi.sh --version 4.0.0 [--l4t r36.4.0|r35.4.1] --dest DIR [--token TOKEN]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--version VER` | jetson-nvmpi release (default: `$NVMPI_VERSION`) |
+| `--l4t TAG` | `r36.4.0` (JetPack 6, default) or `r35.4.1` (JetPack 5) |
+| `--dest DIR` | Prefix to unpack into |
+| `--token TOKEN` | API token (default: `$CI_JOB_TOKEN` in CI, else `$GITLAB_TOKEN`); never printed |
+
+Environment: `CI_API_V4_URL` (API base), `NVMPI_PROJECT_ID` (default `515`). Uses
+curl or wget (the CI builder images ship wget only).
+
+**Bumping the pinned libnvmpi:** set `NVMPI_VERSION` in `.gitlab-ci.yml` to the new
+release (both tarballs must exist), open an MR. That one value drives the fetch
+jobs, the nvmpi mock (built from the `v<version>` tag), and the release bundles.
 
 ---
 
@@ -220,19 +235,20 @@ when no versions are given.
 ## `test/smoke-all.sh` — full cross-version smoke test
 
 The heaviest test in the repo. For **every** supported FFmpeg version it:
-builds + installs libnvmpi → ensures a clone (`scripts/clone-ffmpeg.sh`) →
+ensures a clone (`scripts/clone-ffmpeg.sh`) →
 resets it to pristine → patches it (`scripts/ffpatch.sh`) → `./configure
 --enable-nvmpi --enable-gpl --enable-libx264` → builds → runs every hardware
 suite via `test/hw-all.sh`. Prints a pass/fail matrix and exits non-zero on
 any failure.
 
 ```bash
-test/smoke-all.sh [-d DIR] [-j N] [-v "4.2 6.0 8.0"] [--no-nvmpi]
+test/smoke-all.sh [-d DIR] [-j N] [-v "6.0 7.1 8.0"] [--nvmpi-prefix DIR]
 ```
 
-Requires a real Jetson (the hw-test stages have no software fallback) and the
+Requires a real Jetson (the hw-test stages have no software fallback), an
+installed libnvmpi (jetson-nvmpi `libnvmpi1` deb, or `--nvmpi-prefix`) and the
 FFmpeg build dependencies incl. `libx264` (the dev container and CI install
-these). Because it builds libnvmpi and a full FFmpeg per version, expect it to
+these). Because it builds a full FFmpeg per version, expect it to
 run for many minutes.
 
 ---
@@ -263,7 +279,6 @@ described in [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-
 Both builder images ship ccache. Build jobs set `CCACHE_DIR`
 (`$CI_PROJECT_DIR/.ccache`), `CCACHE_BASEDIR`, `CCACHE_COMPILERCHECK=content`,
 `CCACHE_MAXSIZE=500M` and `CCACHE_COMPRESS=1`, keep one cache per job
-(`ccache-$CI_JOB_NAME_SLUG`), wrap FFmpeg's compiler (`--cc="ccache gcc"`) and
-the nvmpi CMake build (`CMAKE_*_COMPILER_LAUNCHER=ccache`), and print
+(`ccache-$CI_JOB_NAME_SLUG`), wrap FFmpeg's compiler (`--cc="ccache gcc"`), and print
 `ccache -s` at the end. Caches are separated between protected and
 unprotected branches, so the cache on `main` warms after its first pipeline.

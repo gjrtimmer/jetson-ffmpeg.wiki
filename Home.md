@@ -7,7 +7,7 @@ Every Jetson module ships dedicated silicon (NVDEC/NVENC/VIC) for video, but a
 stock FFmpeg build cannot use it. **jetson-ffmpeg** bridges that gap with two
 components:
 
-- **libnvmpi** — a lightweight shared library wrapping NVIDIA's Jetson
+- **libnvmpi** ([jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi) repo) — a lightweight shared library wrapping NVIDIA's Jetson
   Multimedia API (V4L2/NvBuffer) behind a simple C interface.
 - **FFmpeg patches** — register native `*_nvmpi` decoders and encoders that
   drive the hardware through libnvmpi.
@@ -57,7 +57,7 @@ graph TD
 
 | I want to… | Page |
 |------------|------|
-| **Build & install** libnvmpi and patch FFmpeg | [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install) |
+| **Install** libnvmpi (jetson-nvmpi release) and patch FFmpeg | [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install) |
 | Check **codec / JetPack / FFmpeg** support | [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility) |
 | Look up a **script, command, or alias** | [Scripts and Commands](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scripts-and-Commands) |
 | Solve a **common problem / limitation** | [FAQ](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ) |

@@ -13,7 +13,7 @@ The canonical GitLab remote is `origin` at `https://gitlab.timmertech.nl/timmert
 
 This means:
 
-- **Build** jobs run on **any available runner** (no GPU needed, stubs build).
+- **Build** jobs run on **any available runner** (no GPU needed).
 - **HW test** jobs run once per variant listed in the CI matrix, targeting `jetson` + `<variant>`.
 - Adding new hardware = request a token, register a project runner with `jetson, <variant>`, add a matrix entry.
 
@@ -25,15 +25,15 @@ build job and starts the moment that build finishes (see [needs and parallelism]
 
 | Stage | Job(s) | What it does | GPU required |
 | ----- | ------ | ------------ | :----------: |
-| **build** | `nvmpi:jp6`, `nvmpi:jp5` | Compile libnvmpi with stubs (`WITH_STUBS=ON`) | No |
+| **build** | `nvmpi:fetch:jp6`, `nvmpi:fetch:jp5` | Download + verify the released jetson-nvmpi package pinned by `NVMPI_VERSION` (`scripts/fetch-nvmpi.sh`, job token) | No |
 | **build** | `ffmpeg:jp6` (matrix: 6.0-8.1), `ffmpeg:jp5` (matrix: 6.0, 8.1, compile check) | Clone FFmpeg, patch, configure and build with nvmpi | No |
-| **build** | `nvmpi-mock:jp6` | Build the jetson-nvmpi behavioural mock libs from a pinned commit (`NVMPI_MOCK_REF`, public mirror) | No |
+| **build** | `nvmpi-mock:jp6` | Build the jetson-nvmpi behavioural mock libs from git tag `v<NVMPI_VERSION>` (public mirror) | No |
 | **build** | `ci:docs-only` | Placeholder job so a docs-only MR is not an empty pipeline | No |
 | **test:stub** | `test:stub:ffmpeg-<ver>` | Mockable hw suites against the mock on plain K3s runners (~4 min), never on tags | No |
 | **test:hw-fast** | `test:hw-fast:ffmpeg-<ver>` | Every hardware suite except `soak-decode`, 10 min timeout | **Yes** |
 | **test:hw-full** | `test:hw-full:ffmpeg-<ver>` | All hardware suites incl. soak, 30 min timeout | **Yes** |
 | **release-test** | `release:test:ffmpeg-<ver>` | Release gate: all suites on every version, `HW_TIER=full` (tag pipelines only) | **Yes** |
-| **dist** | `dist:jp6` (matrix), `dist:jp5` (matrix) | Build real libnvmpi + FFmpeg per version and package it (tag pipelines only, plain container, no hardware) | No |
+| **dist** | `dist:jp6` (matrix), `dist:jp5` (matrix) | Build FFmpeg per version, bundle the released libnvmpi (`NVMPI_VERSION`) and package it (tag pipelines only, plain container, no hardware) | No |
 | **release** | `release` | Generate changelog, create GitLab + GitHub releases (tag pipelines only) | No |
 
 Build jobs use `parallel:matrix` on `FFVER`, so one job definition covers all
@@ -49,7 +49,7 @@ set by a rule.
 
 | Source | Pipeline? | `HW_TIER` | Jobs that run |
 | ------ | --------- | --------- | ------------- |
-| Tag `v<X.Y.Z>` | Always | n/a (the gate jobs force `full`) | `nvmpi:jp6`, `ffmpeg:jp6`, `release:test:*`, `dist:*`, `release` |
+| Tag `v<X.Y.Z>` | Always | n/a (the gate jobs force `full`) | `nvmpi:fetch:jp6`, `ffmpeg:jp6`, `release:test:*`, `dist:*`, `release` |
 | Merge request, code changed | Always | `tiered` | builds, `test:stub`, tiered hardware tests |
 | Merge request, docs only | Always | `tiered` | `ci:docs-only` only |
 | Push to `main`, code changed | Yes | `none` | builds + `test:stub` (no hardware) |
@@ -61,9 +61,8 @@ set by a rule.
 | Cross-project trigger (jetson-nvmpi `trigger:jetson-ffmpeg`, manual there) | Yes | `full` | builds, `test:stub`, every hardware suite |
 
 "Code changed" means a change under the `.code-paths` anchor list at the top of
-`.gitlab-ci.yml` (`src/`, `include/`, `stubs/`, `cmake/`, `CMakeLists.txt`,
-`nvmpi.pc.in`, `ffmpeg/`, `scripts/`, `vendor/`, `.gitlab-ci.yml`, and
-`test/**/*.sh|c|cpp`). **A new top-level code directory must be added to that
+`.gitlab-ci.yml` (`ffmpeg/`, `scripts/`, `.gitlab-ci.yml`, and
+`test/**/*.sh|c|cpp`; the libnvmpi directories moved to jetson-nvmpi). **A new top-level code directory must be added to that
 list**, otherwise changes to it look like docs-only and skip CI.
 
 ## HW_TIER
@@ -98,7 +97,7 @@ Condensing a suite reduces iterations only, never the assertion it exists for.
 - **Pre-tag gate.** Before tagging, a full-tier pipeline must be green on the
   exact commit to be tagged (the latest weekly run, or a web run with
   `HW_TIER=full`). A green post-merge `main` pipeline is not enough: it covers
-  builds and stubs only.
+  builds only.
 - **Release gate.** The tag pipeline enforces the full tier itself:
   `release:test:ffmpeg-<ver>` extends the matching `test:hw-full` job with
   `HW_TIER=full` and no excluded suite, and `dist:*` and `release` `need` all of
@@ -139,11 +138,21 @@ first (see [shared runner caveat](#shared-orin-runner-caveat)).
   in `.gitlab-ci.yml`; bump it to adopt new images. The old `BUILD_IMAGES`
   variable and the in-repo image jobs are gone. See
   [Scripts and Commands](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scripts-and-Commands#ci-builder-images-separate-repo).
-- **ccache.** The compile jobs (`nvmpi:*`, `ffmpeg:*`) extend `.ccache`: cache key
+- **ccache.** The compile jobs (`ffmpeg:*`) extend `.ccache`: cache key
   `ccache-<job slug>`, 500 MB, `CCACHE_COMPILERCHECK=content`, enabled through
-  `CMAKE_*_COMPILER_LAUNCHER` and `--cc="ccache gcc"`. The cache is kept
+  `--cc="ccache gcc"`. The cache is kept
   separately for protected branches, so the cache on `main` warms after its first
   pipeline. Builds take about 1.5 minutes.
+
+## libnvmpi package (NVMPI_VERSION)
+
+libnvmpi is not built here; it is the released jetson-nvmpi package
+(`timmertech/jetson-nvmpi`, generic package registry) pinned once as
+`NVMPI_VERSION` in `.gitlab-ci.yml`. `nvmpi:fetch:jp6/jp5` download it (this
+project's job token is on the jetson-nvmpi allowlist), `ffmpeg:jp6` copies the
+library next to the FFmpeg build, and the `test:hw-*` jobs therefore exercise the
+**real released libnvmpi** on the Orin. `dist:*` bundle the same package. To bump:
+see [Development Guide](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Development-Guide#consuming-libnvmpi-nvmpi_version).
 
 ## Stub stage (test:stub) vs hardware
 
@@ -151,8 +160,8 @@ first (see [shared runner caveat](#shared-orin-runner-caveat)).
 untagged on K3s: libnvmpi and FFmpeg load the mock `libnvv4l2`,
 `libnvbufsurface` and `libnvbufsurftransform` (real sonames, first on
 `LD_LIBRARY_PATH`; the job checks with `ldd`). The mock is built by
-`nvmpi-mock:jp6` from the public jetson-nvmpi mirror at the commit pinned in
-`NVMPI_MOCK_REF` (bump it to adopt mock changes). Each stub job `needs:` its own
+`nvmpi-mock:jp6` from the public jetson-nvmpi mirror at the tag `v<NVMPI_VERSION>`
+(bumping `NVMPI_VERSION` bumps mock and library together). Each stub job `needs:` its own
 `ffmpeg:jp6` build plus `nvmpi-mock:jp6`, so it starts in parallel with the hw
 jobs, and a stub failure cancels queued hw jobs through `auto_cancel`.
 
@@ -286,7 +295,8 @@ The CI `before_script` already handles this fallback.
 | ---- | ------- |
 | `.gitlab-ci.yml` | Pipeline definition (workflow rules, `HW_TIER`, stages, hardware variant matrix) |
 | `test/hw-all.sh` | Per-feature hardware test suites (auto-discovered) |
-| `scripts/build.sh` | Build/install libnvmpi (auto-detects stubs vs Jetson) |
+| `scripts/build.sh` | Patch + build FFmpeg with nvmpi (libnvmpi from jetson-nvmpi) |
+| `scripts/fetch-nvmpi.sh` | Fetch the pinned jetson-nvmpi package (CI + local) |
 | `scripts/ffpatch.sh` | Patches ffmpeg source with nvmpi codec support |
 | `ffmpeg/patches/` | Generated patch files for all supported FFmpeg versions |
 | [GitLab Runner Kubernetes](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-Runner-Kubernetes) | Runner setup guide for Kubernetes |

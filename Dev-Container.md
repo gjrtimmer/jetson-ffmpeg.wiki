@@ -128,23 +128,16 @@ First build pulls the L4T JetPack image (~2-5 GB depending on version) and insta
 
 ### 4. Build the Project
 
-Once inside the container, CMake auto-configures on first open. To build, use the
-`build` alias (provided automatically — see [Command Aliases](#command-aliases)):
+Inside the container, install libnvmpi once (it is built in
+[jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi), not here): the
+`libnvmpi1` deb of a release, or a tarball prefix via `scripts/fetch-nvmpi.sh`.
+Then use the `build` alias (provided automatically — see
+[Command Aliases](#command-aliases)) to patch and build an FFmpeg version:
 
 ```bash
-build              # build libnvmpi (auto-detects real Jetson libs vs stubs)
-build --install    # build, then install + ldconfig
+build --ffmpeg 7.1                         # system libnvmpi
+build --ffmpeg 7.1 --nvmpi-prefix ~/nvmpi  # libnvmpi from fetch-nvmpi.sh
 ```
-
-Equivalent raw commands:
-
-```bash
-cd /workspace
-cmake -B build
-cmake --build build -j$(nproc)
-```
-
-Or use the CMake sidebar in VS Code (provided by the CMake Tools extension).
 
 ### Command Aliases
 
@@ -154,7 +147,7 @@ Each delegates to a path-independent script, so it works from any directory.
 
 | Alias | Runs | Purpose |
 |-------|------|---------|
-| `build` | `scripts/build.sh` | Build/install libnvmpi |
+| `build` | `scripts/build.sh` | Patch + build FFmpeg with nvmpi (`--ffmpeg VER`) |
 | `ffpatch` | `scripts/ffpatch.sh` | Patch a vanilla FFmpeg tree |
 | `update-patch` | `ffmpeg/dev/update_patch.sh` | Regenerate the committed patches |
 | `try-build` | `ffmpeg/dev/try_build.sh` | Build-validate every FFmpeg version |
@@ -221,20 +214,6 @@ The container runs as `vscode` (UID 1000). If your host user has a different UID
     }
 }
 ```
-
-### CMake fails with libraries NOTFOUND
-
-CMake cannot find `nvv4l2`, `nvjpeg`, `nvbufsurface`, or `nvbufsurftransform`. This means the host bind mounts are missing or the paths don't match your JetPack installation.
-
-Verify the host directories exist:
-
-```bash
-ls /usr/lib/aarch64-linux-gnu/tegra/libnvv4l2.so
-ls /usr/src/jetson_multimedia_api/include/nvbufsurface.h
-ls /usr/local/cuda/include/cuda.h
-```
-
-If your libraries are at a different path, update the `mounts` array in `.devcontainer/devcontainer.json`.
 
 ### No GPU access inside container
 

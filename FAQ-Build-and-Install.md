@@ -7,7 +7,12 @@
 **Symptom.** FFmpeg's `./configure --enable-nvmpi` fails, or builds that depend
 on `nvmpi` report `Package nvmpi was not found in the pkg-config search path`.
 
-**Cause.** After installing `libnvmpi`, the linker cache and the pkg-config
+**Note.** Current FFmpeg builds do not use pkg-config for libnvmpi at all (it is
+dlopened at runtime, `-ldl` only), so this error comes from an old patched tree:
+re-run `scripts/ffpatch.sh` on a clean FFmpeg tree. libnvmpi itself is installed
+from a jetson-nvmpi release (`libnvmpi1` deb).
+
+**Cause (old trees).** After installing `libnvmpi`, the linker cache and the pkg-config
 search path do not yet include the install prefix.
 
 **Resolution.**
@@ -50,9 +55,8 @@ around it with a `linux-libc-dev` downgrade.
 
 **Resolution.** The `linux-libc-dev` workaround is **no longer required** — the
 vendored fix from [#6](https://github.com/gjrtimmer/jetson-ffmpeg/issues/6) makes
-22.04 builds work out of the box. See [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install)
-and [Cross-Building with Stubs](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install#cross-building-with-stubs)
-for off-Jetson compilation.
+22.04 builds work out of the box. See [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install).
+(Cross-building libnvmpi with stubs moved to jetson-nvmpi.)
 
 **References.** [Keylost#21](https://github.com/Keylost/jetson-ffmpeg/issues/21),
 [Keylost PR#48](https://github.com/Keylost/jetson-ffmpeg/pull/48).
@@ -67,4 +71,4 @@ If `libnvmpi.so` is missing at runtime and you try to use an nvmpi codec, FFmpeg
 [h264_nvmpi @ ...] Failed to load libnvmpi.so. Install libnvmpi to use hardware acceleration.
 ```
 
-Install `libnvmpi.so` by building and installing jetson-ffmpeg normally (see [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install#step-1-build-and-install-libnvmpi)).
+Install libnvmpi from a jetson-nvmpi release: the `libnvmpi1` deb (see [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install#step-1-install-libnvmpi)).

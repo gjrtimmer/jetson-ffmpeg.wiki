@@ -15,11 +15,11 @@ The goal is to ensure that anyone can continue development, update patches for n
 - [FFmpeg Integration Layer](#ffmpeg-integration-layer)
 - [Patch System](#patch-system)
 - [Development Workflow](#development-workflow)
-  - [Building libnvmpi](#building-libnvmpi)
+  - [Consuming libnvmpi (NVMPI_VERSION)](#consuming-libnvmpi-nvmpi_version)
   - [Updating FFmpeg Patches](#updating-ffmpeg-patches)
   - [Adding Support for a New FFmpeg Version](#adding-support-for-a-new-ffmpeg-version)
   - [Testing Patches Locally](#testing-patches-locally)
-- [Cross-Building with Stubs](#cross-building-with-stubs)
+- [Cross-Building with Stubs (moved)](#cross-building-with-stubs-moved)
 - [Codec Registration Reference](#codec-registration-reference)
 - [Version Compatibility Notes](#version-compatibility-notes)
 - [Troubleshooting](#troubleshooting)
@@ -38,26 +38,10 @@ See [DEVCONTAINER.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Dev-Contai
 
 ```text
 jetson-ffmpeg/
-├── CMakeLists.txt              # Build system for libnvmpi (shared + static)
-├── nvmpi.pc.in                 # pkg-config template
 ├── scripts/                    # Operator scripts (run from any directory)
-│   ├── build.sh                # Build/install libnvmpi (auto-detects stubs vs Jetson)
+│   ├── build.sh                # Patch + build FFmpeg with nvmpi (--ffmpeg VER [--nvmpi-prefix DIR])
+│   ├── fetch-nvmpi.sh          # Download + verify a released jetson-nvmpi package
 │   └── ffpatch.sh              # Patches a vanilla FFmpeg source tree with nvmpi support
-├── include/
-│   ├── nvmpi.h                 # Public C API (encoder/decoder create/put/get/close)
-│   ├── NVMPI_bufPool.hpp       # Thread-safe buffer pool (template)
-│   ├── nvmpi_frame_buffer.hpp      # DMA frame buffer wrapper
-│   └── nvUtils2NvBuf.h         # Compatibility shim: NvUtils API ↔ legacy nvbuf_utils
-├── src/
-│   ├── nvmpi_dec_api.cpp       # Decoder public API (create/put/get/flush/close)
-│   ├── nvmpi_dec_capture.cpp   # Decoder capture thread loop, resolution-change
-│   ├── nvmpi_dec_planes.cpp    # Decoder V4L2 CAPTURE-plane alloc/teardown
-│   ├── nvmpi_dec_internal.h    # Decoder context struct, macros, forward decls
-│   ├── nvmpi_enc_api.cpp       # Encoder public API (create/put/get/close)
-│   ├── nvmpi_enc_output.cpp    # Encoder DQ-thread callback, output-plane DMA setup
-│   ├── nvmpi_enc_internal.h    # Encoder context struct, macros, forward decls
-│   └── nvmpi_frame_buffer.cpp      # DMA buffer alloc/destroy
-├── stubs/                      # Stub .so files for cross-compilation (aarch64)
 ├── ffmpeg/                     # FFmpeg integration layer
 │   ├── dev/                    # Patch development environment
 │   │   ├── common/             # FFmpeg codec source files (shared across versions)
@@ -86,7 +70,8 @@ jetson-ffmpeg/
 
 ## Architecture Overview
 
-The project has two distinct layers:
+The project has two distinct layers, in two repositories: the FFmpeg integration
+layer (this repo) and libnvmpi ([jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi)):
 
 ```text
 ┌─────────────────────────────────────────────────────┐
@@ -112,13 +97,19 @@ The project has two distinct layers:
 └─────────────────────────────────────────────────────┘
 ```
 
-**Layer 1 — libnvmpi** (`src/`, `include/`, `CMakeLists.txt`): A standalone shared library that wraps NVIDIA's V4L2-based multimedia API into a simple C interface. This is what gets installed on the system (`libnvmpi.so`).
+**Layer 1 — libnvmpi** (repository [jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi); `src/`, `include/` and the CMake build moved there in v4.0.0): A standalone shared library that wraps NVIDIA's V4L2-based multimedia API into a simple C interface. This is what gets installed on the system (`libnvmpi.so`).
 
 **Layer 2 — FFmpeg integration** (`ffmpeg/dev/common/`, patches): Source files that implement FFmpeg's codec interface (`AVCodec`/`FFCodec`) by calling libnvmpi. These get patched into FFmpeg source trees and compiled as part of FFmpeg.
 
 ---
 
 ## The nvmpi Library (libnvmpi)
+
+> **Moved.** libnvmpi is developed, built, packaged and tested in
+> [jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi) (history and tags
+> preserved). This section is a reference snapshot of its structure; the
+> authoritative sources are in that repository (paths below are relative to it).
+> Library issues and fixes go there; this repo consumes a released package.
 
 ### Public API (`include/nvmpi.h`)
 
@@ -249,49 +240,25 @@ The codebase supports two NVIDIA buffer management APIs:
 
 CMakeLists.txt auto-detects this: if `nvbufsurface.h` exists in the Jetson Multimedia API headers, it enables `WITH_NVUTILS` and links the corresponding libraries.
 
-### Building libnvmpi
+### Consuming libnvmpi (NVMPI_VERSION)
 
-**On a Jetson device (native build):**
+This repository does not build libnvmpi. Every pipeline fetches the released
+jetson-nvmpi package pinned by **`NVMPI_VERSION`** in `.gitlab-ci.yml`:
 
-The quickest path is the helper script (auto-detects real Jetson libs vs stubs):
+| Where | What uses the pin |
+|-------|-------------------|
+| `nvmpi:fetch:jp6` / `nvmpi:fetch:jp5` | `scripts/fetch-nvmpi.sh` downloads and verifies `jetson-nvmpi_<ver>_l4t<tag>_aarch64.tar.gz` into `_nvmpi/` |
+| `ffmpeg:jp6` | copies `libnvmpi*` next to the built FFmpeg, so the `test:hw-*` jobs run against the **real released libnvmpi** |
+| `nvmpi-mock:jp6` | builds the mock from git tag `v<NVMPI_VERSION>` of the jetson-nvmpi mirror, so mock and library match; `test:stub` also uses the tag's `libnvjpeg` stub |
+| `dist:jp6` / `dist:jp5` | fetch the same tarball into the install prefix, so `package.sh` bundles the library the release gate tested |
 
-```bash
-./scripts/build.sh --install     # alias in the dev container: build --install
-```
+**Bump procedure:** a new jetson-nvmpi release must publish both tarballs (JP6 and
+JP5); set `NVMPI_VERSION` to it, open an MR, and the pipeline (hw + stub jobs)
+validates the combination. CI's job token is on jetson-nvmpi's allowlist.
 
-Equivalent raw CMake build:
-
-```bash
-mkdir build && cd build
-cmake ..
-make -j$(nproc)
-sudo make install
-```
-
-**With custom paths:**
-
-```bash
-cmake .. \
-  -DJETSON_MULTIMEDIA_API_DIR=/path/to/jetson_multimedia_api \
-  -DJETSON_MULTIMEDIA_LIB_DIR=/path/to/tegra/libs \
-  -DCUDA_INCLUDE_DIR=/usr/local/cuda/include \
-  -DCUDA_LIB_DIR=/usr/local/cuda/lib64
-```
-
-**Cross-compilation with stubs:**
-
-```bash
-cmake .. -DWITH_STUBS=ON
-```
-
-This links against stub libraries in `stubs/` instead of real NVIDIA libraries. Useful for CI/CD or development on non-Jetson hosts. The stub libraries are minimal aarch64 ELF shared objects that satisfy the linker without actual implementations.
-
-### Build outputs
-
-- `libnvmpi.so.1.0.0` (shared library)
-- `libnvmpi.a` (static library)
-- `nvmpi.pc` (pkg-config file)
-- Installed header: `nvmpi.h`
+**Local development:** install the `libnvmpi1` deb of the release, or
+`scripts/fetch-nvmpi.sh --version <ver> --dest ~/nvmpi` and
+`scripts/build.sh --ffmpeg 7.1 --nvmpi-prefix ~/nvmpi`.
 
 ---
 
@@ -561,30 +528,18 @@ HW_SUITES="decoder-chunk encoder-gop" ./test/hw-all.sh   # subset
 
 How these suites are tiered and scheduled in CI (`HW_TIER`, `test:stub`, `test:hw-fast`, `test:hw-full`, weekly full run, release gate) is described on the [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI) page.
 
-The full cross-version matrix (build libnvmpi + patch + build + hw-all for every supported FFmpeg version) is run via `test/smoke-all.sh`. See [test/README.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing) for the authoritative suite list, conventions, and how to add a new suite.
+The full cross-version matrix (patch + build + hw-all for every supported FFmpeg version, against an installed libnvmpi) is run via `test/smoke-all.sh`. See [test/README.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing) for the authoritative suite list, conventions, and how to add a new suite.
 
 ---
 
-## Cross-Building with Stubs
+## Cross-Building with Stubs (moved)
 
-The `stubs/` directory contains minimal aarch64 ELF shared objects that satisfy the linker:
-
-| Stub | Real library |
-|------|-------------|
-| `libnvv4l2.so` | NVIDIA V4L2 implementation |
-| `libnvjpeg.so` | NVIDIA JPEG library |
-| `libnvbufsurface.so` | NvBufSurface API (JetPack 5+) |
-| `libnvbufsurftransform.so` | Surface transform (JetPack 5+) |
-| `libnvbuf_utils.so` | Legacy buffer utils |
-| `libv4l2.so.0` | Symlink to `libnvv4l2.so` |
-
-Use stubs for:
-
-- CI/CD pipelines that verify the library compiles
-- Cross-compilation on x86 hosts
-- IDE indexing / code completion
-
-Stubs cannot be used for runtime testing — the actual NVIDIA hardware and drivers are required.
+The linker stubs (`stubs/libnvv4l2.so`, `libnvjpeg.so`, `libnvbufsurface.so`, ...),
+the CMake `WITH_STUBS` option and the sysroot / toolchain support belong to the
+libnvmpi build and moved to [jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi)
+(retired here; the last in-tree copy is v3.10.0). The FFmpeg layer needs no stubs:
+it links only `-ldl`. Off-Jetson tests run against the nvmpi mock (`test:stub`
+CI job, `NVMPI_MOCK=1 test/hw-all.sh`).
 
 ---
 
@@ -685,17 +640,17 @@ The `sed` commands in `scripts/ffpatch.sh` use anchor strings from FFmpeg source
 
 ### Build fails with undefined reference to `nvmpi_*`
 
-libnvmpi must be installed before building FFmpeg. Ensure `pkg-config --libs nvmpi` returns `-lnvmpi`.
+FFmpeg itself no longer links libnvmpi (it dlopens it), so this points at a stale build: re-run `scripts/ffpatch.sh` on a clean tree and make sure `configure` printed `--enable-nvmpi`. For a runtime load failure see the next item.
 
 ### Codec not found at runtime
 
 1. Verify FFmpeg was configured with `--enable-nvmpi`: `ffmpeg -buildconf | grep nvmpi`
-2. Verify libnvmpi is in the library path: `ldconfig -p | grep nvmpi`
-3. Verify on actual Jetson hardware (not stubs)
+2. Verify libnvmpi is installed (`libnvmpi1` deb from a jetson-nvmpi release) and on the library path: `ldconfig -p | grep nvmpi`
+3. Verify on actual Jetson hardware
 
 ### NvBufSurface errors on JetPack 5+
 
-Ensure the build detected `WITH_NVUTILS`. Check CMake output for "Using NvUtils API." If it says "Using NvBufUtils API." on JetPack 5+, verify the `nvbufsurface.h` header path.
+This is decided when libnvmpi is built (jetson-nvmpi detects `WITH_NVUTILS`). Install the libnvmpi package that matches your JetPack (`~jp5` / `~jp6`); a mismatched package or a stubs-linked build fails on the NvBufSurface calls.
 
 ### Encoder runs slowly without max performance mode
 

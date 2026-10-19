@@ -1,17 +1,21 @@
 # Release Process
 
 Releases are **tag-driven**. Pushing an annotated tag `v<X.Y.Z>` makes the
-GitLab pipeline build a real, runnable libnvmpi + FFmpeg for every supported
-FFmpeg version, package each as a self-installing archive, publish a **GitLab
+GitLab pipeline build FFmpeg for every supported FFmpeg version, bundle the
+released libnvmpi (jetson-nvmpi package pinned by `NVMPI_VERSION`), package each
+as a self-installing archive, publish a **GitLab
 Release** with an auto-generated changelog, and mirror it to **GitHub**.
 
 ---
 
 ## Versioning
 
-The version is the **libnvmpi version** in `CMakeLists.txt`
-(`project(nvmpi VERSION X.Y.Z ...)`). The release tag must match it: tag
-`v2.0.0` for `VERSION 2.0.0`. Follow [SemVer](https://semver.org/) and
+The version is the **git tag** (`v<X.Y.Z>`); there is no version file. (Up to
+v3.10.0 it was the libnvmpi version in `CMakeLists.txt`; libnvmpi and its
+versioning moved to [jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi).)
+The libnvmpi release bundled into the archives is `NVMPI_VERSION` in
+`.gitlab-ci.yml`; check it is the intended one before tagging. Follow
+[SemVer](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/) (enforced repo-wide
 — see `CLAUDE.md`), which is what the changelog generator keys on.
 
@@ -38,14 +42,13 @@ The version is the **libnvmpi version** in `CMakeLists.txt`
 ## Cutting a release
 
 ```bash
-# 1. Bump the version in CMakeLists.txt
-#    edit CMakeLists.txt: project(nvmpi VERSION 1.2.0 ...)
+# 1. Confirm NVMPI_VERSION in .gitlab-ci.yml is the libnvmpi release to bundle
 
 # 2. Regenerate CHANGELOG.md
 git-cliff --config cliff.toml --tag v1.2.0 -o CHANGELOG.md
 
 # 3. Commit and push
-git add CMakeLists.txt CHANGELOG.md
+git add CHANGELOG.md
 git commit -m "chore: release 1.2.0"
 git push origin main
 
@@ -60,9 +63,9 @@ Pushing the tag starts the release pipeline.
 
 | Stage | Job(s) | Result |
 |-------|--------|--------|
-| build | `nvmpi:jp6`, `ffmpeg:jp6` (matrix) | Stub builds, the artifacts the release gate tests |
+| build | `nvmpi:fetch:jp6`, `ffmpeg:jp6` (matrix) | Fetch of the pinned jetson-nvmpi package + FFmpeg builds: the artifacts the release gate tests (real libnvmpi) |
 | release-test | `release:test:ffmpeg-<ver>` (6.0, 6.1, 7.0, 7.1, 8.0, 8.1) | **Release gate**: full hardware tier on the Orin, see below |
-| dist | `dist:jp6` (matrix `FFVER` 6.0, 6.1, 7.0, 7.1, 8.0, 8.1), `dist:jp5` (same matrix, L4T r35.4.1) | Plain arm64 container, **no Jetson hardware**: installs NVIDIA's real tegra userspace libs from the jetson apt repo, builds **real** libnvmpi + that FFmpeg (`scripts/build.sh --no-stubs --ffmpeg`), then `scripts/package.sh`. Both `need` all six gate jobs. Artifact: `dist/jetson-ffmpeg_<ver>_ffmpeg<ff>_l4t<tag>_aarch64.tar.gz` (`l4tr36.4.0` from `dist:jp6`, `l4tr35.4.1` from `dist:jp5`), 12 archives per release |
+| dist | `dist:jp6` (matrix `FFVER` 6.0, 6.1, 7.0, 7.1, 8.0, 8.1), `dist:jp5` (same matrix, L4T r35.4.1) | Plain arm64 container, **no Jetson hardware**: `scripts/fetch-nvmpi.sh` unpacks the released libnvmpi (`NVMPI_VERSION`, the same one the gate tested) into the prefix, builds that FFmpeg (`scripts/build.sh --nvmpi-prefix ... --ffmpeg`; FFmpeg only dlopens libnvmpi, no tegra libs needed), then `scripts/package.sh`. Both `need` all six gate jobs. Artifact: `dist/jetson-ffmpeg_<ver>_ffmpeg<ff>_l4t<tag>_aarch64.tar.gz` (`l4tr36.4.0` from `dist:jp6`, `l4tr35.4.1` from `dist:jp5`), 12 archives per release |
 | release | `release` | `scripts/release.sh`: git-cliff changelog → upload archives to the generic Package Registry → GitLab Release with asset links → mirror to GitHub |
 
 ### Release gate
@@ -80,9 +83,8 @@ tag exists.
 
 Branch/MR pipelines (build, `test:stub`, `test:hw-fast`/`test:hw-full`, see
 [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI)) are skipped on
-tags, and the release stages only run on tags (`v<X.Y.Z>`). The stub-linked
-build artifacts are not runnable, which is why `dist:*` rebuilds against the real
-tegra libs.
+tags, and the release stages only run on tags (`v<X.Y.Z>`). Gate and `dist:*` use the same released libnvmpi package
+(`NVMPI_VERSION`), so what is tested is what ships.
 
 Before tagging, confirm a green **full-tier** pipeline on the exact commit (weekly
 schedule run, or a web run with `HW_TIER=full`); see the pre-tag gate in
