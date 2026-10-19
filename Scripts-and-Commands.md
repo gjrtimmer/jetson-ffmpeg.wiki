@@ -174,25 +174,22 @@ Current suites (full descriptions, conventions, and how to add one:
 | `hw-decoder-codecs.sh` | MPEG-2, MPEG-4, VP8, VP9 decode paths |
 | `hw-decoder-downscale.sh` | `-resize WxH` hardware downscale |
 | `hw-decoder-pool.sh` | `frame_pool_size` AVOption boundary values |
-| `hw-decoder-blocking-wait.sh` | blocking wait in `get_frame` |
+| `hw-decoder-blocking-wait.sh` | blocking wait in `get_frame` + informational perf metrics |
 | `hw-decoder-lifecycle.sh` | decoder lifecycle: normal, flush+reuse, short EOS |
 | `hw-decoder-flush.sh` | decoder flush/seek |
 | `hw-decoder-mjpeg.sh` | MJPEG hardware decode |
-| `hw-decoder-teardown.sh` | decoder teardown/cleanup |
 | `hw-encoder-header.sh` | `+global_header` extradata |
 | `hw-encoder-gop.sh` | keyframe flag at GOP cadence |
-| `hw-encoder-lifecycle.sh` | encoder close-path stress |
+| `hw-lifecycle-stress.sh` | decoder/encoder open-close and pthread guards (~10 iterations) |
 | `hw-encoder-pools.sh` | `packet_pool_size` boundary values |
-| `hw-encoder-blocking.sh` | blocking encoder wait (low_delay) |
+| `hw-encoder-modes.sh` | blocking/non-blocking x default/low_delay encoder modes |
 | `hw-encoder-jpeg.sh` | MJPEG hardware encode |
 | `hw-encoder-level.sh` | bitstream-level SPS verification |
 | `hw-encoder-thread-safety.sh` | concurrent multi-stream encode |
 | `hw-format-pixfmt.sh` | pixel format features |
-| `hw-perf-blocking-wait.sh` | non-fatal perf metrics |
 | `hw-perf-bench.sh` | performance benchmarks |
 | `hw-perf-mode.sh` | max-perf mode verification |
-| `hw-pthread-guard.sh` | pthread_join guard verification |
-| `hw-soak-decode.sh` | CPU regression guard (soak test) |
+| `hw-soak-decode.sh` | CPU regression guard (30 s soak, per-iteration CPU) |
 
 ```bash
 JETSON_VARIANT=orin-nano test/hw-all.sh            # alias: hw-all

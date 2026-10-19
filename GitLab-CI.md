@@ -23,8 +23,8 @@ This means:
 | ----- | ------ | ------------ | :----------: |
 | **build** | `nvmpi:jp6`, `nvmpi:jp5` | Compile libnvmpi with stubs (`WITH_STUBS=ON`) | No |
 | **build** | `ffmpeg:jp6` (matrix: 6.0–8.1), `ffmpeg:jp5` (matrix) | Clone FFmpeg, patch, configure and build with nvmpi | No |
-| **test:hw-fast** | `test:hw-fast:ffmpeg-<ver>` | Hardware suites minus the stress/soak set, 10 min timeout | **Yes** |
-| **test:hw-full** | `test:hw-full:ffmpeg-<ver>` | All hardware suites incl. stress/soak, 30 min timeout | **Yes** |
+| **test:hw-fast** | `test:hw-fast:ffmpeg-<ver>` | Hardware suites minus the soak suite, 10 min timeout | **Yes** |
+| **test:hw-full** | `test:hw-full:ffmpeg-<ver>` | All hardware suites incl. soak, 30 min timeout | **Yes** |
 | **dist** | `dist:jp6` (matrix), `dist:jp5` (matrix) | Build release archives with libnvmpi + FFmpeg (tag pipelines only) | No |
 | **release** | `release` | Generate changelog, create GitLab + GitHub releases (tag pipelines only) | No |
 
@@ -43,8 +43,10 @@ stage and the job name:
 - **`needs:` flow.** Every test job `needs:` exactly its own `ffmpeg:jp6` build
   (matrix entry), so it starts the moment that build finishes. The stages are
   only visual grouping and do not make jobs wait for each other.
-- **Hardware invariant.** The fast tier excludes only the stress/soak suites
-  (`HW_SUITES_EXCLUDE` in `.gitlab-ci.yml`). Every functional suite and every
+- **Hardware invariant.** The fast tier excludes only `soak-decode`, a 30 s timed
+  loop (`HW_SUITES_EXCLUDE` in `.gitlab-ci.yml`). The condensed stress suites
+  (`lifecycle-stress`, `encoder-thread-safety`, `encoder-modes`,
+  `decoder-blocking-wait`) run in the fast tier on every FFmpeg version. Every functional suite and every
   driver-quirk guard still runs on the Orin for every FFmpeg version in every
   MR pipeline. Mock tests are additive and never replace a hardware run.
 - **`workflow: auto_cancel: on_job_failure: all`.** When any job fails, GitLab
