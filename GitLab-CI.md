@@ -23,6 +23,8 @@ This means:
 | ----- | ------ | ------------ | :----------: |
 | **build** | `nvmpi:jp6`, `nvmpi:jp5` | Compile libnvmpi with stubs (`WITH_STUBS=ON`) | No |
 | **build** | `ffmpeg:jp6` (matrix: 6.0–8.1), `ffmpeg:jp5` (matrix) | Clone FFmpeg, patch, configure and build with nvmpi | No |
+| **build** | `nvmpi-mock:jp6` | Build the jetson-nvmpi behavioural mock libs from a pinned commit (`NVMPI_MOCK_REF`, public mirror) | No |
+| **test:stub** | `test:stub:ffmpeg-<ver>` | Mockable hw suites against the mock on plain K3s runners (~2 min), never on tags | No |
 | **test:hw-fast** | `test:hw-fast:ffmpeg-<ver>` | Hardware suites minus the soak suite, 10 min timeout | **Yes** |
 | **test:hw-full** | `test:hw-full:ffmpeg-<ver>` | All hardware suites incl. soak, 30 min timeout | **Yes** |
 | **release-test** | `release:test:ffmpeg-<ver>` | Release gate: all suites on every version, `HW_TIER=full` (tag pipelines only) | **Yes** |
@@ -30,6 +32,23 @@ This means:
 | **release** | `release` | Generate changelog, create GitLab + GitHub releases (tag pipelines only) | No |
 
 Each test job reuses its version's build artifact, so the Jetson runner does not rebuild. Build jobs use `parallel:matrix` — a single job definition covers all FFmpeg versions, replacing the previous 7+ individual per-version jobs. Why one job per version (and why 6.0–7.1 compile identical wrapper code) is explained in the "Wrapper code paths by FFmpeg version" table in [Development Guide](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Development-Guide#wrapper-code-paths-by-ffmpeg-version).
+
+## Stub stage (test:stub) vs hardware
+
+`test:stub:ffmpeg-<ver>` (all six jp6 versions) runs `NVMPI_MOCK=1 test/hw-all.sh`
+untagged on K3s: libnvmpi and FFmpeg load the mock `libnvv4l2`,
+`libnvbufsurface` and `libnvbufsurftransform` (real sonames, first on
+`LD_LIBRARY_PATH`; the job checks with `ldd`). It `needs:` its own
+`ffmpeg:jp6` build plus `nvmpi-mock:jp6`, so it starts in parallel with the hw
+jobs, and a stub failure cancels queued hw jobs through `auto_cancel`.
+
+**Hard invariant: the stub stage is additive.** No hw suite is removed or
+weakened, every MR still runs the full fast/full tier on the Orin for every
+version, the stub stage never runs on tags (the release gate is real hardware
+only), and a green stub run never substitutes for a hw run. The mockable list
+(`MOCK_SUITES` in `test/hw-all.sh`) and the excluded suites with reasons are in
+[Testing](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing#mock-stub-runs).
+To adopt mock changes, bump `NVMPI_MOCK_REF` in `.gitlab-ci.yml`.
 
 ## Test stages, job names and failure behavior
 

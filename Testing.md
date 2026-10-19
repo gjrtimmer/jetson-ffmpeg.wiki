@@ -126,11 +126,33 @@ samples. Suites must not open-code signal retries, `frame=` greps or codec
 probes any more. `.shellcheckrc` enables `external-sources`, so all test
 scripts are shellcheck-clean with plain `shellcheck`.
 
+## Mock (stub) runs
+
+`NVMPI_MOCK=1 test/hw-all.sh` runs the **mockable** suites against the
+jetson-nvmpi behavioural mock instead of a Jetson (CI: `test:stub`, see
+[GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI#stub-stage-teststub-vs-hardware)).
+Additive only: every suite also runs on the Orin and the mock never gates
+releases.
+
+- Mockable (17): smoke, decoder-blocking-wait, decoder-chunk, decoder-codecs,
+  decoder-downscale, decoder-flush, decoder-lifecycle, decoder-pool,
+  encoder-gop, encoder-header, encoder-modes, encoder-pools,
+  encoder-thread-safety, filter-scale-vic, format-pixfmt, lifecycle-stress,
+  rtp-sdp.
+- Not mockable: decoder-mjpeg and encoder-jpeg (NvJPEG not mocked),
+  encoder-level (canned SPS level), soak-decode, perf-bench, perf-mode (timing
+  needs the engines).
+- Inside mockable suites `is_mock` / `mock_skip` guard assertions that need real
+  hardware output: HEVC muxing (canned parameter sets), VUI timing, software
+  decode of encoder output, perf numbers. The mock does not reproduce driver
+  quirks (VIC deadlock, DevicePoll hang), so those guards stay hardware-only.
+
 ## Where these run
 
 - **GitLab CI** (`.gitlab-ci.yml`): `test:hw-fast:ffmpeg-<ver>` and
   `test:hw-full:ffmpeg-<ver>` jobs, each executing `test/hw-all.sh` on the
   Jetson runner matrix (see [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI#test-stages-job-names-and-failure-behavior)).
+- **GitLab CI stub stage**: `test:stub:ffmpeg-<ver>` (mock, no Jetson), above.
 - **GitHub Actions** (`.github/workflows/ci.yml`): same shape, manual-only.
 - **`smoke-all.sh`**: local pre-push gate — nothing gets pushed without a
   green cross-version matrix.
