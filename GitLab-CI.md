@@ -25,6 +25,7 @@ This means:
 | **build** | `ffmpeg:jp6` (matrix: 6.0–8.1), `ffmpeg:jp5` (matrix) | Clone FFmpeg, patch, configure and build with nvmpi | No |
 | **test:hw-fast** | `test:hw-fast:ffmpeg-<ver>` | Hardware suites minus the soak suite, 10 min timeout | **Yes** |
 | **test:hw-full** | `test:hw-full:ffmpeg-<ver>` | All hardware suites incl. soak, 30 min timeout | **Yes** |
+| **release-test** | `release:test:ffmpeg-<ver>` | Release gate: all suites on every version, `HW_TIER=full` (tag pipelines only) | **Yes** |
 | **dist** | `dist:jp6` (matrix), `dist:jp5` (matrix) | Build release archives with libnvmpi + FFmpeg (tag pipelines only) | No |
 | **release** | `release` | Generate changelog, create GitLab + GitHub releases (tag pipelines only) | No |
 
@@ -53,6 +54,11 @@ stage and the job name:
   cancels the remaining pending and running jobs of that pipeline, so a broken
   build does not leave the shared Orin working through doomed hardware jobs.
   Needs GitLab 16.10 or newer (the instance runs 19.4).
+- **Release gate.** On `v<X.Y.Z>` tags `nvmpi:jp6` and `ffmpeg:jp6` also run and
+  the `release-test` stage runs `release:test:ffmpeg-<ver>` (extends the
+  `test:hw-full` jobs, `HW_TIER=full`, no suite excluded, serialized by
+  `resource_group: jetson`). `dist:*` and `release` need all of them. See
+  [Release Process](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Release-Process#release-gate).
 - **Weekly full run.** The schedule runs `HW_TIER=full` on `main` every Sunday
   02:00 (never nightly). To run a full-tier pipeline by hand: *Build > Pipelines
   > New pipeline*, set `HW_TIER=full`.

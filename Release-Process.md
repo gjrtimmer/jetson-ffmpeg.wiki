@@ -60,8 +60,23 @@ Pushing the tag starts the release pipeline.
 
 | Stage | Job(s) | Result |
 |-------|--------|--------|
+| build | `nvmpi:jp6`, `ffmpeg:jp6` (matrix) | Stub builds, the artifacts the release gate tests |
+| release-test | `release:test:ffmpeg-<ver>` (6.0, 6.1, 7.0, 7.1, 8.0, 8.1) | **Release gate**: full hardware tier on the Orin, see below |
 | package | `package:ffmpeg-{4.2,4.4,6.0,6.1,7.0,7.1,8.0}` | On a Jetson runner, build **real** libnvmpi + that FFmpeg (`scripts/build.sh --ffmpeg`), then `scripts/package.sh` → `dist/jetson-ffmpeg_<ver>_ffmpeg<ff>_l4t<tag>_aarch64.tar.gz` |
 | release | `release` | `scripts/release.sh`: git-cliff changelog → upload archives to the generic Package Registry → GitLab Release with asset links → mirror to GitHub |
+
+### Release gate
+
+The tag pipeline itself enforces the full hardware tier. Each
+`release:test:ffmpeg-<ver>` job extends the matching `test:hw-full:ffmpeg-<ver>`
+job with `HW_TIER=full` and an empty `HW_SUITES_EXCLUDE`, so every suite runs on
+real Jetson hardware (no mock or stub) for every FFmpeg version, one job at a
+time (`resource_group: jetson`). The `dist:*` and `release` jobs `need` all six
+gate jobs, so a single failure leaves the pipeline red and nothing is packaged,
+uploaded or released. The gate jobs only exist on `v<X.Y.Z>` tags; branch, MR,
+schedule and web pipelines never create them. Keep the pre-tag check (a green
+full-tier pipeline on the commit to be tagged) so failures show up before the
+tag exists.
 
 Branch/MR pipelines are unchanged (`build`→`patch`→`test`); they are skipped on
 tags, and the release stages only run on tags (`v<X.Y.Z>`). The stub-linked
