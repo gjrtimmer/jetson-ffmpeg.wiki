@@ -233,12 +233,19 @@ Shallow-clones the supported FFmpeg release branches into a scratch directory
 `build.sh --ffmpeg`, but can be run standalone.
 
 ```bash
-scripts/clone-ffmpeg.sh [-d DIR] [-u URL] [VERSION ...]
+scripts/clone-ffmpeg.sh [-d DIR] [-o PATH] [-u URL] [-m URL] [VERSION ...]
 ```
 
 Defaults: `DIR=$FFMPEG_SRC_DIR` (else `$HOME/ffmpeg-smoke`),
 `URL=https://git.ffmpeg.org/ffmpeg.git`, and the full supported version set
-when no versions are given.
+when no versions are given. `-o PATH` clones exactly one version into `PATH`
+(used by the CI build jobs and `ffmpeg/dev/update_patch.sh`).
+
+Resilience: up to 4 attempts per version with 5/15/45s backoff
+(`FFMPEG_CLONE_BACKOFF` overrides). Attempts 1-2 use the primary URL (HTTP/1.1
+after an HTTP2 framing error), attempts 3-4 use the mirror `-m URL`
+(default `https://github.com/FFmpeg/FFmpeg.git`, same `release/<ver>` branch).
+The winning source and attempt are logged.
 
 ---
 
