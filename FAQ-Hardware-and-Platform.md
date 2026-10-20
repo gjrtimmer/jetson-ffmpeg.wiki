@@ -70,3 +70,18 @@ codec is unavailable rather than failing.
 **References.** [jocover#71](https://github.com/jocover/jetson-ffmpeg/issues/71),
 [jocover#72](https://github.com/jocover/jetson-ffmpeg/issues/72).
 Codec matrix: [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility).
+
+---
+
+## AV1 is decode only and Orin plus JetPack 6 only
+
+**Symptom.** `av1_nvmpi` fails to initialise, or decodes 0 frames from a short clip.
+
+**Cause.** AV1 hardware decode needs the Orin NVDEC and JetPack 6. There is no
+AV1 encoder in `av1_nvmpi`. On JetPack 5 and on Xavier and earlier, libnvmpi
+cannot create the decoder and init fails cleanly. libnvmpi older than 4.2.0 has
+no AV1 support. Without `-flags low_delay` FFmpeg drains the decoder
+non-blocking, so short clips can return 0 frames.
+
+**Resolution.** Install jetson-nvmpi >= 4.2.0 on an Orin module with JetPack 6
+and decode with `-flags low_delay -c:v av1_nvmpi`. Elsewhere decode AV1 in software.

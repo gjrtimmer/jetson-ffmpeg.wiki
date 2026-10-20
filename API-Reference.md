@@ -48,6 +48,7 @@ Compressed bitstream codec selector.
 | `NV_VIDEO_CodingVP9` | VP9 | Yes | No |
 | `NV_VIDEO_CodingHEVC` | H.265/HEVC | Yes | Yes |
 | `NV_VIDEO_CodingMJPEG` | MJPEG | Yes | Yes |
+| `NV_VIDEO_CodingAV1` | AV1 (Orin, JetPack 6, libnvmpi >= 4.2.0) | Yes | No |
 
 ---
 

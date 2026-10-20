@@ -14,6 +14,13 @@ jetson-ffmpeg.
 | VP8          |    ✅    |    —     | `vp8_nvmpi`       |
 | VP9          |    ✅    |    —     | `vp9_nvmpi`       |
 | MJPEG        |    ✅    |    ✅    | `mjpeg_nvmpi`     |
+| AV1          |    ✅    |    —     | `av1_nvmpi`       |
+
+AV1 is **decode only**, needs libnvmpi (jetson-nvmpi) >= 4.2.0 and works on
+Orin-class modules with JetPack 6 only. On JetPack 5 and on Xavier and earlier
+the decoder fails to initialise with a clean error. Use `-flags low_delay` so
+FFmpeg drains the decoder blocking instead of non-blocking (otherwise short
+clips can yield 0 frames).
 
 Hardware-accelerated video scaling during decoding is also supported.
 

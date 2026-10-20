@@ -40,6 +40,7 @@ The full provenance is in the [Fork Analysis Results](https://github.com/gjrtimm
 | Stream dimension hints | Pre-allocate frame pool from container headers, reduce first-frame latency | — |
 | Structured logging | `NVMPI_LOG` / `NVMPI_LOG_SUB` macros, compile-time threshold | — |
 | FFmpeg 8.1 | Support for FFmpeg 8.1 (libavcodec 62) | — |
+| AV1 decode | `av1_nvmpi` decoder, Orin + JetPack 6, libnvmpi >= 4.2.0 (#68) | — |
 | FFmpeg 9.0 | Support for FFmpeg 9.0 (libavcodec 63), on `main`, first shipped in the next release | — |
 
 ## Roadmap / in progress
@@ -49,7 +50,7 @@ The full provenance is in the [Fork Analysis Results](https://github.com/gjrtimm
 | JPEG zero-copy | decode→encode DMA-fd passthrough | [#20](https://github.com/gjrtimmer/jetson-ffmpeg/issues/20) |
 | Zero-copy GPU pipeline | dlopen, DMA-BUF/DRM_PRIME, `hwcontext_nvmpi`, VIC scaling, CUDA interop | [#21](https://github.com/gjrtimmer/jetson-ffmpeg/issues/21) |
 | Modern encode API | full `send_frame`/`receive_packet` with proper EOS drain | [#15](https://github.com/gjrtimmer/jetson-ffmpeg/issues/15) |
-| AV1 | hardware AV1 decode/encode on Orin-class modules | [#23](https://github.com/gjrtimmer/jetson-ffmpeg/issues/23) |
+| AV1 | AV1 encode and capability audit (decode landed via #68) | [#23](https://github.com/gjrtimmer/jetson-ffmpeg/issues/23) |
 | Upstreaming | nvmpi codec support to FFmpeg mainline | [#25](https://github.com/gjrtimmer/jetson-ffmpeg/issues/25) |
 
 See all [open issues](https://github.com/gjrtimmer/jetson-ffmpeg/issues) for current status.
