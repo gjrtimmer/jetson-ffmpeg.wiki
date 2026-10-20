@@ -70,7 +70,7 @@ list**, otherwise changes to it look like docs-only and skip CI.
 | Value | Hardware jobs | When |
 | ----- | ------------- | ---- |
 | `none` | No hardware jobs. `test:stub` still runs. | main push, plain branches, web/API default |
-| `tiered` | `test:hw-fast` on 6.0, 6.1, 7.0, 8.0 and `test:hw-fast` on 8.1 and `test:hw-full` on 7.1 and 9.0 | every merge request |
+| `tiered` | `test:hw-fast` on 6.0, 6.1, 7.0, 8.0, 8.1 and `test:hw-full` on 7.1 and 9.0 | every merge request |
 | `full` | `test:hw-full` on every version (the `test:hw-full:ffmpeg-<ver>` twins plus 7.1/9.0); no fast jobs | weekly schedule, manual runs, cross-project trigger, release gate |
 
 Since the stress suites were condensed, the fast tier excludes only
