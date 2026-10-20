@@ -169,6 +169,8 @@ Key differences from V4L2 decoders:
 
 Implementation files: `src/nvmpi_jpegdec.cpp`, `src/nvmpi_jpegdec_internal.h`
 
+**DRM_PRIME output (libnvmpi >= 4.1.0).** `nvmpi_dec_mjpeg_fd.h` uses `nvmpi_create_jpeg_decoder_fmt` and `nvmpi_jpeg_decoder_get_frame_fd`, loaded with `NVMPI_LOAD_SYM_OPT` (pointer stays NULL on 4.0.x; gate on `nvmpi_has_jpeg_fd()`). `nvmpi_fd_frame` and `NVMPI_ERR_INVAL` are copied byte for byte into `nvmpi_fd_frame.h` and pinned with `_Static_assert`. Fd ownership: `objects[0].fd = dup(original)` (keeps the dma-buf alive after the decoder closes), the original fd travels as the `NVMPI_DRM_MOD_ORIG_FD` modifier hint (valid only while the frame is referenced and the decoder is open), and the AVBuffer free callback runs `close(dup)`, then libnvmpi's release callback once, then frees. The descriptor/opaque/release code is shared with the V4L2 video path in `nvmpi_dec_drm.h`. Test hook: `NVMPI_FORCE_NO_JPEG_FD=1` simulates a 4.0.x library.
+
 Progressive JPEG (SOF2) is detected via marker scan and rejected before the hardware call — the NVJPG engine supports baseline DCT (SOF0) only.
 
 ### MJPEG Encoder Architecture

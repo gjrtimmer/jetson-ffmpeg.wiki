@@ -39,6 +39,17 @@ ffmpeg -c:v mjpeg_nvmpi -i input.mjpeg -c:v libx264 output.mp4
 
 The decoder handles baseline JPEG only. Progressive JPEG (SOF2) is rejected with an error — the NVJPG engine does not support it.
 
+### Can MJPEG decode output DMA-BUF (DRM_PRIME) frames?
+
+Yes, with libnvmpi 4.1.0 or newer. Request it explicitly; the default stays software YUV420P frames:
+
+```bash
+# MJPEG -> VIC scale -> hardware H.264, no CPU copies of the pixels
+ffmpeg -hwaccel nvmpi -c:v mjpeg_nvmpi -i input.mkv -vf scale_vic=640:360 -c:v h264_nvmpi out.mp4
+```
+
+`-hwaccel nvmpi`, `-c:v mjpeg_nvmpi -output_format drm_prime` or a preset `pix_fmt` all select it. Frames are NV12 (4:2:2 and 4:4:4 JPEGs are converted by the VIC), tagged full range, and carry the real per-plane pitch and offset of the surface. `-frame_pool_size` sets how many frames may be held downstream (default 5). With libnvmpi 4.0.x the request falls back to YUV420P with a warning (`falling back to software YUV420P frames`); nothing fails. `scale_vic` needs a 16-aligned picture height; unaligned sizes can go straight into `h264_nvmpi`, which honours the real chroma offset.
+
 ### Why is MJPEG decode quality slightly different from software?
 
 The hardware path goes through a VIC (Video Image Compositor) transform to convert from block-linear to pitch-linear format. This introduces minor color-space rounding differences compared to pure software libjpeg decode. PSNR is typically ~28 dB — visually identical for all practical purposes.

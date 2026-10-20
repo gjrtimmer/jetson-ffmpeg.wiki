@@ -21,6 +21,7 @@ engines (NVDEC/NVENC/VIC) actually engaged.
 | `hw-decoder-flush.sh` | suite | Decoder flush/seek (`avcodec_flush_buffers`): pipeline drains cleanly, resumes decode correctly after flush |
 | `hw-decoder-lifecycle.sh` | suite | Decoder lifecycle correctness: normal decode, flush+reuse (seek), short file EOS |
 | `hw-decoder-mjpeg.sh` | suite | MJPEG hardware decode (baseline JPEG): frames decoded via NvJPEGDecoder, pixel output validated |
+| `hw-decoder-mjpeg-drmprime.sh` | suite | MJPEG `drm_prime` zero-copy output (libnvmpi >= 4.1.0): MJPEG -> `scale_vic` -> `h264_nvmpi`, pixel correctness on unaligned sizes and 4:2:2/4:4:4, odd-size decode, early exit with queued frames, dup'd-fd leak check, full-range tag, forced 4.0.x fallback (`NVMPI_FORCE_NO_JPEG_FD=1`), unchanged default path. Hardware only |
 | `hw-decoder-pool.sh` | suite | `frame_pool_size` AVOption boundary values (min=1, max=32); no deadlock or crash at extremes |
 | `hw-encoder-modes.sh` | suite | Encoder wait modes: {blocking, `-nonblocking 1`} x {default, `low_delay`} for H.264, plus HEVC, 15 frames each, exact packet count, plus non-blocking with a small `packet_pool_size` (3) to guard back-pressure; custom `wait_timeout`; early termination (`-t 1`) exits cleanly with `low_delay` and non-blocking. Replaces `hw-encoder-blocking` and `hw-encoder-nonblock` |
 | `hw-encoder-gop.sh` | suite | `AV_PKT_FLAG_KEY` only on IDR packets at the configured GOP cadence (upstream [Keylost#26](https://github.com/Keylost/jetson-ffmpeg/issues/26) all-keyframe bug guard) |
@@ -138,7 +139,8 @@ releases.
   encoder-gop, encoder-header, encoder-modes, encoder-pools,
   encoder-thread-safety, filter-scale-vic, format-pixfmt, lifecycle-stress,
   rtp-sdp.
-- Not mockable: decoder-mjpeg and encoder-jpeg (NvJPEG not mocked),
+- Not mockable: decoder-mjpeg, decoder-mjpeg-drmprime and encoder-jpeg (NvJPEG not
+  mocked; the jetson-nvmpi 4.1.0 mock has no JPEG fd model),
   encoder-level (canned SPS level), soak-decode, perf-bench, perf-mode (timing
   needs the engines).
 - Inside mockable suites `is_mock` / `mock_skip` guard assertions that need real
