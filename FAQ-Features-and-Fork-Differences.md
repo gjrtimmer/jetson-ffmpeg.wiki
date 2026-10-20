@@ -9,7 +9,7 @@ The full provenance is in the [Fork Analysis Results](https://github.com/gjrtimm
 
 ## Why this fork
 
-- **Widest FFmpeg matrix** — 6.0 → 8.1 (v3.0.0+) with an idempotent, auto-detecting patcher and committed per-version patches. See [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility).
+- **Widest FFmpeg matrix** — 6.0 → 9.0 (v3.0.0+; 9.0 first ships in the next release) with an idempotent, auto-detecting patcher and committed per-version patches. See [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility).
 - **Memory-safety and crash fixes** ported and regression-guarded by a per-feature [hardware test suite](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing).
 - **Tag-driven releases** with prebuilt artifacts — see [Release Process](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Release-Process) and [releases](https://github.com/gjrtimmer/jetson-ffmpeg/releases).
 
@@ -40,6 +40,7 @@ The full provenance is in the [Fork Analysis Results](https://github.com/gjrtimm
 | Stream dimension hints | Pre-allocate frame pool from container headers, reduce first-frame latency | — |
 | Structured logging | `NVMPI_LOG` / `NVMPI_LOG_SUB` macros, compile-time threshold | — |
 | FFmpeg 8.1 | Support for FFmpeg 8.1 (libavcodec 62) | — |
+| FFmpeg 9.0 | Support for FFmpeg 9.0 (libavcodec 63), on `main`, first shipped in the next release | — |
 
 ## Roadmap / in progress
 

@@ -72,7 +72,7 @@ release archives, is `NVMPI_VERSION` in `.gitlab-ci.yml`.
 
 ## Step 2: Patch and Build FFmpeg
 
-Clone any supported FFmpeg version (6.0 through 8.1):
+Clone any supported FFmpeg version (6.0 through 9.0):
 
 ```bash
 git clone git://source.ffmpeg.org/ffmpeg.git -b release/7.1 --depth=1

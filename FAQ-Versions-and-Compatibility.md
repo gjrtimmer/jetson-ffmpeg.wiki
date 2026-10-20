@@ -5,7 +5,7 @@
 ## Which FFmpeg versions are supported?
 
 **Answer.** As of v3.0.0, the integration patches cover **FFmpeg 6.0, 6.1, 7.0,
-7.1, 8.0, and 8.1** (libavcodec 60–62).
+7.1, 8.0, and 8.1** (libavcodec 60–62). **FFmpeg 9.0** (libavcodec 63) is supported on `main` and first ships in the next release.
 [`scripts/ffpatch.sh`](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scripts-and-Commands#scriptsffpatchsh--patch-a-ffmpeg-tree)
 auto-detects the version of a checked-out FFmpeg tree and applies the matching
 patch, idempotently.

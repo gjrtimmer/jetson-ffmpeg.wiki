@@ -26,7 +26,7 @@ build job and starts the moment that build finishes (see [needs and parallelism]
 | Stage | Job(s) | What it does | GPU required |
 | ----- | ------ | ------------ | :----------: |
 | **build** | `nvmpi:fetch:jp6`, `nvmpi:fetch:jp5` | Download + verify the released jetson-nvmpi package pinned by `NVMPI_VERSION` (`scripts/fetch-nvmpi.sh`, job token) | No |
-| **build** | `ffmpeg:jp6` (matrix: 6.0-8.1), `ffmpeg:jp5` (matrix: 6.0, 8.1, compile check) | Clone FFmpeg, patch, configure and build with nvmpi | No |
+| **build** | `ffmpeg:jp6` (matrix: 6.0-9.0), `ffmpeg:jp5` (matrix: 6.0, 9.0, compile check) | Clone FFmpeg, patch, configure and build with nvmpi | No |
 | **build** | `nvmpi-mock:jp6` | Build the jetson-nvmpi behavioural mock libs from git tag `v<NVMPI_VERSION>` (public mirror) | No |
 | **build** | `ci:docs-only` | Placeholder job so a docs-only MR is not an empty pipeline | No |
 | **test:stub** | `test:stub:ffmpeg-<ver>` | Mockable hw suites against the mock on plain K3s runners (~4 min), never on tags | No |
@@ -70,14 +70,14 @@ list**, otherwise changes to it look like docs-only and skip CI.
 | Value | Hardware jobs | When |
 | ----- | ------------- | ---- |
 | `none` | No hardware jobs. `test:stub` still runs. | main push, plain branches, web/API default |
-| `tiered` | `test:hw-fast` on 6.0, 6.1, 7.0, 8.0 and `test:hw-full` on 7.1 and 8.1 | every merge request |
-| `full` | `test:hw-full` on every version (the `test:hw-full:ffmpeg-<ver>` twins plus 7.1/8.1); no fast jobs | weekly schedule, manual runs, cross-project trigger, release gate |
+| `tiered` | `test:hw-fast` on 6.0, 6.1, 7.0, 8.0 and `test:hw-fast` on 8.1 and `test:hw-full` on 7.1 and 9.0 | every merge request |
+| `full` | `test:hw-full` on every version (the `test:hw-full:ffmpeg-<ver>` twins plus 7.1/9.0); no fast jobs | weekly schedule, manual runs, cross-project trigger, release gate |
 
 Since the stress suites were condensed, the fast tier excludes only
 `soak-decode` (`HW_SUITES_EXCLUDE` in `.hw-fast`); everything else runs on every
 version in every MR. A job's `timeout` cannot vary per rule, so a version that
 runs fast **or** full has two jobs: `test:hw-fast:ffmpeg-<ver>` (10 min) and
-`test:hw-full:ffmpeg-<ver>` (30 min). 7.1 (wrapper path A) and 8.1 (path B) only
+`test:hw-full:ffmpeg-<ver>` (30 min). 7.1 (wrapper path A) and 9.0 (path B) only
 have the full job because they run full in every tier above `none`.
 
 ## Hardware invariant
@@ -156,7 +156,7 @@ see [Development Guide](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Developm
 
 ## Stub stage (test:stub) vs hardware
 
-`test:stub:ffmpeg-<ver>` (all six jp6 versions) runs `NVMPI_MOCK=1 test/hw-all.sh`
+`test:stub:ffmpeg-<ver>` (all seven jp6 versions) runs `NVMPI_MOCK=1 test/hw-all.sh`
 untagged on K3s: libnvmpi and FFmpeg load the mock `libnvv4l2`,
 `libnvbufsurface` and `libnvbufsurftransform` (real sonames, first on
 `LD_LIBRARY_PATH`; the job checks with `ldd`). The mock is built by
@@ -175,8 +175,8 @@ The stub stage is additive (see [Hardware invariant](#hardware-invariant)).
 
 | Stage | Jobs | Runs |
 | ----- | ---- | ---- |
-| `test:hw-fast` | `test:hw-fast:ffmpeg-6.0`, `-6.1`, `-7.0`, `-8.0` | every MR (`HW_TIER=tiered`) |
-| `test:hw-full` | `test:hw-full:ffmpeg-7.1`, `-8.1` (whenever `HW_TIER` is not `none`); `-6.0`, `-6.1`, `-7.0`, `-8.0` (twins, `HW_TIER=full` only) | MRs (7.1/8.1), weekly schedule and manual full runs (all versions) |
+| `test:hw-fast` | `test:hw-fast:ffmpeg-6.0`, `-6.1`, `-7.0`, `-8.0`, `-8.1` | every MR (`HW_TIER=tiered`) |
+| `test:hw-full` | `test:hw-full:ffmpeg-7.1`, `-9.0` (whenever `HW_TIER` is not `none`); `-6.0`, `-6.1`, `-7.0`, `-8.0`, `-8.1` (twins, `HW_TIER=full` only) | MRs (7.1/9.0), weekly schedule and manual full runs (all versions) |
 
 - **`needs:` flow.** Every test job `needs:` exactly its own `ffmpeg:jp6` build
   (matrix entry), so it starts the moment that build finishes. Stages do not

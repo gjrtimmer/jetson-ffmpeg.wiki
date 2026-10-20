@@ -57,7 +57,7 @@ jetson-ffmpeg/
 │   │   ├── update_patch.sh     # Clones FFmpeg, patches, generates .patch files
 │   │   └── try_build.sh        # Runs update_patch.sh then builds all versions
 │   └── patches/                # Generated patch files (applied by users)
-│       └── ffmpeg6.0_nvmpi.patch  # (one per supported version: 6.0–8.1)
+│       └── ffmpeg6.0_nvmpi.patch  # (one per supported version: 6.0–9.0)
 ├── test/
 │   ├── hw-all.sh               # Auto-discovery runner for all hw-*.sh suites
 │   ├── hw-*.sh                  # Per-feature hardware test suites
@@ -602,7 +602,9 @@ extern const FFCodec ff_h264_nvmpi_encoder;
 
 As of v3.0.0, all supported versions use `FFCodec` and `receive_packet`
 unconditionally. The only remaining compile-time fork is the `AV_PROFILE`
-rename at libavcodec 62.11.
+rename at libavcodec 62.11. libavcodec >= 63 (FFmpeg 9.0) also takes the
+`FFCodec.pix_fmts` branch (guards in `nvmpi_dec.c`, `nvmpi_dec_mjpeg.c`,
+`nvmpi_enc.c`, `nvmpi_enc_jpeg.c`).
 
 | FFmpeg | libavcodec | `AV_PROFILE` | Path |
 |--------|-----------|:---:|:---:|
@@ -612,8 +614,9 @@ rename at libavcodec 62.11.
 | 7.1 | 61.19  | ✗ | A |
 | 8.0 | 62.11  | ✓ | **B** |
 | 8.1 | 62.xx  | ✓ | B |
+| 9.0 | 63.xx  | ✓ | B (+ lavc >= 63 `pix_fmts`) |
 
-CI builds and hw-tests all six versions (see [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI)). The path column documents *why*
+CI builds and hw-tests all seven versions (see [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI)). The path column documents *why*
 6.0–7.1 compile wrapper-identical code — useful when triaging a failure (a
 path-B-only regression points at the `AV_PROFILE` guard).
 
