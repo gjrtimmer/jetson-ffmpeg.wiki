@@ -22,7 +22,7 @@ engines (NVDEC/NVENC/VIC) actually engaged.
 | `hw-decoder-lifecycle.sh` | suite | Decoder lifecycle correctness: normal decode, flush+reuse (seek), short file EOS |
 | `hw-decoder-mjpeg.sh` | suite | MJPEG hardware decode (baseline JPEG): frames decoded via NvJPEGDecoder, pixel output validated |
 | `hw-decoder-pool.sh` | suite | `frame_pool_size` AVOption boundary values (min=1, max=32); no deadlock or crash at extremes |
-| `hw-encoder-modes.sh` | suite | Encoder wait modes: {blocking, `-nonblocking 1`} x {default, `low_delay`} for H.264, plus HEVC, 15 frames each, exact packet count; custom `wait_timeout`; early termination (`-t 1`) exits cleanly with `low_delay` and non-blocking. Replaces `hw-encoder-blocking` and `hw-encoder-nonblock` |
+| `hw-encoder-modes.sh` | suite | Encoder wait modes: {blocking, `-nonblocking 1`} x {default, `low_delay`} for H.264, plus HEVC, 15 frames each, exact packet count, plus non-blocking with a small `packet_pool_size` (3) to guard back-pressure; custom `wait_timeout`; early termination (`-t 1`) exits cleanly with `low_delay` and non-blocking. Replaces `hw-encoder-blocking` and `hw-encoder-nonblock` |
 | `hw-encoder-gop.sh` | suite | `AV_PKT_FLAG_KEY` only on IDR packets at the configured GOP cadence (upstream [Keylost#26](https://github.com/Keylost/jetson-ffmpeg/issues/26) all-keyframe bug guard) |
 | `hw-encoder-header.sh` | suite | `-flags +global_header` yields non-empty extradata for h264_nvmpi **and** hevc_nvmpi (bounded NAL scan incl. the H.265 VPS/SPS/PPS branch) |
 | `hw-encoder-jpeg.sh` | suite | MJPEG hardware encode (NvJPEGEncoder): encoded output is a valid JPEG, round-trip decode matches |

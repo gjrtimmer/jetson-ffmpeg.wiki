@@ -62,5 +62,13 @@ compile time upstream.
 Boundary behavior (min=1, max=32) is regression-guarded by the
 `hw-decoder-pool` / `hw-encoder-pools` suites — see [Testing](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing).
 
+**Non-blocking encode (`-nonblocking 1`).** With libnvmpi 4.0.7 or newer,
+`send_frame` returns `EAGAIN` (back-pressure) instead of dropping an access
+unit when the packet pool cannot hold every unit in flight, and the end-of-stream
+marker is never refused. Use `packet_pool_size >= encoder delay + 1`; the default
+(10) is fine. When the last send was refused, the wrapper waits (bounded by
+`wait_timeout`) for a packet, so even tiny pools make progress
+([#125](https://github.com/gjrtimmer/jetson-ffmpeg/issues/125)).
+
 **References.** local [#11](https://github.com/gjrtimmer/jetson-ffmpeg/issues/11),
 upstream [Keylost#38](https://github.com/Keylost/jetson-ffmpeg/issues/38).
