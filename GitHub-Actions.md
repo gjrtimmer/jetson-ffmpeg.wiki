@@ -28,7 +28,7 @@ This means:
 
 | Job | What it does | Runner |
 | --- | ------------ | ------ |
-| **patch** | Clone ffmpeg (matrix: 4.2, 4.4, 6.0, 6.1, 7.0, 7.1, 8.0), apply `scripts/ffpatch.sh`, build | `ubuntu-latest` |
+| **patch** | Clone ffmpeg (matrix: 4.2, 4.4 (both retired in v3.0.0), 6.0, 6.1, 7.0, 7.1, 8.0), apply `scripts/ffpatch.sh`, build | `ubuntu-latest` |
 | **hw-test** | Hardware encode/decode smoke test per Jetson variant | `self-hosted, jetson, <variant>` |
 
 ## Adding a New Hardware Variant
