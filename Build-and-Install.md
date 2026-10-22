@@ -41,6 +41,13 @@ also in the GitLab generic package registry (internal) with:
 - `jetson-nvmpi_<ver>_l4tr36.4.0_aarch64.tar.gz` (and `..._l4tr35.4.1_...`) holding
   `lib/libnvmpi.so*`, `include/nvmpi.h`, `lib/pkgconfig/nvmpi.pc`
 
+**Minimum version:** jetson-ffmpeg v4.0.1 and later need **jetson-nvmpi 4.6.0
+or newer** to decode into software frames (the default output). Older
+libnvmpi releases copy decoded frames without a size check, so a stream that
+switches to a larger resolution overflows the frame buffer (jetson-nvmpi#149,
+jetson-ffmpeg#137). With an older libnvmpi, FFmpeg refuses software-frame
+decoding at startup with a clear error; DRM_PRIME output still works.
+
 **Deb (recommended):** the runtime package is enough for FFmpeg; `-dev` is only
 for code that links libnvmpi directly.
 
