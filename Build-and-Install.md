@@ -23,8 +23,7 @@ Complete instructions for building and installing jetson-ffmpeg on NVIDIA Jetson
 - Git
 
 > **libnvmpi is no longer built from this repository.** It lives in
-> [jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi) (GitLab
-> `timmertech/jetson-nvmpi`) and is released separately. This repository is the
+> [jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi) (developed on the project's GitLab) and is released separately. This repository is the
 > FFmpeg integration only. Building FFmpeg needs no libnvmpi headers or
 > libraries; running it needs an installed libnvmpi.
 

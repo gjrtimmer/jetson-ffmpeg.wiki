@@ -2,7 +2,7 @@
 
 This project uses GitLab CI to build the nvmpi library, patch and compile ffmpeg across multiple versions, and run hardware encode/decode tests on NVIDIA Jetson hardware.
 
-The canonical GitLab remote is `origin` at `https://gitlab.timmertech.nl/timmertech/jetson-ffmpeg.git`.
+The canonical remote is `origin` on the project's self-hosted GitLab (CI and releases). GitHub is a read-only mirror; issues are tracked on GitHub.
 
 ## Runner Tag Convention
 
@@ -133,8 +133,8 @@ first (see [shared runner caveat](#shared-orin-runner-caveat)).
 
 - **Builder images.** CI images (`l4t-jetpack6` runtime, `jetson-ffmpeg-builder`,
   `jetson-ffmpeg-builder-jp5`, `jetson-ffmpeg-release-tools`) are built by the
-  separate private `timmertech/jetson-builder` project and published to Harbor.
-  This pipeline pins immutable tags `<tag>-<sha8>` through `JETSON_BUILDER_SHA`
+  separate jetson-docker CI-images project and published to a private registry.
+  This pipeline pins immutable tags `<tag>-<sha8>` through `JETSON_DOCKER_SHA`
   in `.gitlab-ci.yml`; bump it to adopt new images. The old `BUILD_IMAGES`
   variable and the in-repo image jobs are gone. See
   [Scripts and Commands](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scripts-and-Commands#ci-builder-images-separate-repo).
@@ -147,7 +147,7 @@ first (see [shared runner caveat](#shared-orin-runner-caveat)).
 ## libnvmpi package (NVMPI_VERSION)
 
 libnvmpi is not built here; it is the released jetson-nvmpi package
-(`timmertech/jetson-nvmpi`, generic package registry) pinned once as
+(`gjrtimmer/jetson-nvmpi`, published to the generic package registry) pinned once as
 `NVMPI_VERSION` in `.gitlab-ci.yml`. `nvmpi:fetch:jp6/jp5` download it (this
 project's job token is on the jetson-nvmpi allowlist), `ffmpeg:jp6` copies the
 library next to the FFmpeg build, and the `test:hw-*` jobs therefore exercise the
@@ -270,7 +270,7 @@ dpkg -l | grep nvidia-l4t-core
 
 ### Build fails with missing Jetson Multimedia API
 
-The `l4t-jetpack6` runtime / builder image (from `timmertech/jetson-builder`) should include it. If not:
+The `l4t-jetpack6` runtime / builder image (from the jetson-docker project) should include it. If not:
 
 ```bash
 apt-get install -y nvidia-l4t-jetson-multimedia-api

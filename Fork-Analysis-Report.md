@@ -1,7 +1,7 @@
 # Fork Network — Full Analysis Report
 
 Detailed findings from every fork of jocover/jetson-ffmpeg and Keylost/jetson-ffmpeg.
-This document preserves all agent findings so nothing is lost between sessions.
+This document preserves the detailed findings of the fork analysis.
 
 **Generated:** 2026-06-12
 **Scope:** 237 unique forks, 62 active, 2 upstream repos

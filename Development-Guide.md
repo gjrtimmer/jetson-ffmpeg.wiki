@@ -418,9 +418,8 @@ cd ffmpeg/dev
 ### Adding Support for a New FFmpeg Version
 
 Example: adding FFmpeg 9.0. The ordered checklist also lives in the repository
-skill `.claude/skills/add-ffmpeg-version/SKILL.md` (invoke it in a Claude Code
-session); keep the two in sync. Follow the issue, branch and MR flow from
-`CLAUDE.md` (GitHub issue first, `feat/{NR}-ffmpeg-9.0`, MR with auto-merge).
+at `.claude/skills/add-ffmpeg-version/SKILL.md`; keep the two in sync. Follow the
+issue, branch and MR flow from the repository contributor guidelines (GitHub issue first, `feat/{NR}-ffmpeg-9.0`, MR with auto-merge).
 
 **1. Register the version in the scripts.** Each of these holds its own version
 list; add `9.0` to every one:
@@ -492,7 +491,7 @@ pipeline validates the whole matrix, see
 **8. Documentation.** README and wiki: [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility)
 (FFmpeg Support), the wrapper-paths table below, FAQ-Versions-and-Compatibility,
 Build-and-Install if it lists versions, and the `Supported FFmpeg versions` line
-in `CLAUDE.md`. `CHANGELOG.md` is regenerated at release time only; never edit it by hand.
+in the contributor guidelines. `CHANGELOG.md` is regenerated at release time only; never edit it by hand.
 
 **Dropping a version?** Mark it **retired** (do not delete the text): keep a
 "Retired FFmpeg versions" entry in Compatibility with a pointer to the last

@@ -64,14 +64,13 @@ Submit a pull request with this change. Once merged, the HW test job runs on you
 
 ## L4T Version
 
-The build/patch jobs run in the `harbor.local/jetson/l4t-jetpack:r36.4.0` container. The
-tag is hardcoded on the `container.image:` lines in `.github/workflows/ci.yml`
-(GitHub Actions does not allow the `env` context in `jobs.<id>.container.image`).
-If your Jetson runs a different JetPack/L4T version, edit those two lines:
+The build/patch jobs run in an l4t-jetpack container. The image is the `base_image`
+input of the manually dispatched workflow (`.github/workflows/ci.yml`), defaulting to
+`nvcr.io/nvidia/l4t-jetpack:r36.4.0`. If your Jetson runs a different JetPack/L4T
+version, or you keep the image in your own registry, dispatch with another value:
 
-```yaml
-    container:
-      image: harbor.local/jetson/l4t-jetpack:r36.3.0
+```bash
+gh workflow run ci.yml -f base_image=nvcr.io/nvidia/l4t-jetpack:r36.3.0
 ```
 
 Check your installed version:

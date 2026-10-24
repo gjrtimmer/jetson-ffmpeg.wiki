@@ -67,8 +67,8 @@ sudo systemctl restart docker
 docker info | grep -i runtime
 
 # NVIDIA runtime available
-docker run --rm --runtime=nvidia harbor.local/jetson/l4t-jetpack:r36.4.0 nvidia-smi || \
-docker run --rm --runtime=nvidia harbor.local/jetson/l4t-jetpack:r36.4.0 cat /proc/device-tree/model
+docker run --rm --runtime=nvidia nvcr.io/nvidia/l4t-jetpack:r36.4.0 nvidia-smi || \
+docker run --rm --runtime=nvidia nvcr.io/nvidia/l4t-jetpack:r36.4.0 cat /proc/device-tree/model
 ```
 
 > **Note:** `nvidia-smi` is not available on all Jetson models. Reading `/proc/device-tree/model` confirms GPU access.
@@ -160,6 +160,17 @@ See [Scripts and Commands](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Scrip
 
 ## Configuration
 
+### Base Image
+
+The base image is `${JETSON_BASE_IMAGE}` from your local environment, defaulting to
+the public `nvcr.io/nvidia/l4t-jetpack`; the Dockerfile receives it as `ARG BASE_IMAGE`
+and appends `:<L4T_VERSION>`. To use your own registry mirror, set it before opening
+the container:
+
+```bash
+export JETSON_BASE_IMAGE=<registry>/l4t-jetpack
+```
+
 ### Changing JetPack Version
 
 Edit `.devcontainer/devcontainer.json`:
@@ -200,7 +211,7 @@ The NVIDIA container runtime is not installed or not configured. Follow the [Jet
 
 ### Container build fails pulling L4T image
 
-Ensure the Jetson can reach the registry and the L4T version matches your JetPack installation. Check available tags at `harbor.local/jetson/l4t-jetpack`.
+Ensure the Jetson can reach the registry and the L4T version matches your JetPack installation. Check available tags at `nvcr.io/nvidia/l4t-jetpack`, or point `JETSON_BASE_IMAGE` at your own registry mirror.
 
 ### Permission denied on workspace files
 
@@ -218,5 +229,5 @@ The container runs as `vscode` (UID 1000). If your host user has a different UID
 ### No GPU access inside container
 
 1. Verify `--runtime=nvidia` is in `devcontainer.json` `runArgs`
-1. Verify NVIDIA runtime works on host: `docker run --rm --runtime=nvidia harbor.local/jetson/l4t-jetpack:r36.4.0 ls /dev/nv*`
+1. Verify NVIDIA runtime works on host: `docker run --rm --runtime=nvidia nvcr.io/nvidia/l4t-jetpack:r36.4.0 ls /dev/nv*`
 1. If using default runtime, remove `--runtime=nvidia` from `runArgs`

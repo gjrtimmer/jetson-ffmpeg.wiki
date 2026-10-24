@@ -84,8 +84,7 @@ build --ffmpeg /path/to/ffmpeg                     # patch+build an existing che
 
 Downloads a **released** jetson-nvmpi package tarball
 (`jetson-nvmpi_<ver>_l4t<tag>_aarch64.tar.gz`) from the public GitHub release of
-`gjrtimmer/jetson-nvmpi` or the GitLab generic package registry of
-`timmertech/jetson-nvmpi`, verifies it (sha256 from the GitHub asset digest or the
+`gjrtimmer/jetson-nvmpi` or the project's GitLab generic package registry, verifies it (sha256 from the GitHub asset digest or the
 registry record when readable, plus a check that the archive carries
 `libnvmpi.so`, `libnvmpi.so.1` and `nvmpi.h`) and unpacks `lib/` and `include/`
 into a prefix. CI uses it for the `nvmpi:fetch:*` jobs and the `dist` bundles.
@@ -274,8 +273,7 @@ run for many minutes.
 
 The CI builder, hardware runtime and release-tools images are **not** built in
 this repository any more (`scripts/build-images.sh` and `ci/` were removed).
-They are built and published by the private GitLab project
-`timmertech/jetson-builder`.
+They are built and published by the separate jetson-docker CI-images project.
 
 | Image | Purpose |
 |-------|---------|
@@ -285,10 +283,10 @@ They are built and published by the private GitLab project
 | `jetson-ffmpeg-release-tools:latest-<sha8>` | Release stage tooling (git-cliff, gh, release-cli) |
 
 Tags are **immutable**: `<tag>-<sha8>` where `<sha8>` is the jetson-builder
-commit that built them. `.gitlab-ci.yml` pins one `JETSON_BUILDER_SHA`
+commit that built them. `.gitlab-ci.yml` pins one `JETSON_DOCKER_SHA`
 variable and pulls with `pull_policy: if-not-present`. To adopt new images,
 merge the change in jetson-builder, wait for its pipeline, then bump
-`JETSON_BUILDER_SHA` in an MR here. The pipeline as a whole (stages, `HW_TIER`, rules) is
+`JETSON_DOCKER_SHA` in an MR here. The pipeline as a whole (stages, `HW_TIER`, rules) is
 described in [GitLab CI](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/GitLab-CI).
 
 ### ccache

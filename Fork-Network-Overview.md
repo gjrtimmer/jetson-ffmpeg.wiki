@@ -121,21 +121,6 @@ Full list in [FORKS_REPORT.md](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/F
 
 ---
 
-## Agent Dispatch Map
-
-| Agent | Model | Scope | Forks |
-|-------|-------|-------|-------|
-| U1 | sonnet | jocover upstream issues+PRs | jocover/jetson-ffmpeg |
-| U2 | sonnet | Keylost upstream issues+PRs | Keylost/jetson-ffmpeg |
-| F1 | sonnet | Top jocover-era forks | #2 dsleep, #3 muxable, #5 xia-chu |
-| F2 | sonnet | Keylost network | #1 Keylost branches, #4 YuriiHoliuk, #9 wangxiaoshuang, #15 mguzzina |
-| F3 | sonnet | Mid jocover-era + cgutman tree | #6 mattangus, #7 JeanPaulSB, #8 HunterAP23, #12 bradcagle, #61 cybernhl |
-| F4 | sonnet | Keylost mid-tier + branch-heavy | #10 hsuanguo, #13 fingul, #16 v-faeez-kadiri, #18 spotai, #23 izdeveloper, #24 madsciencetist, #60 w3sip |
-| F5 | sonnet | Fork subtrees | #11 Extend-Robotics, #14 Tantael, #17 dlavrantonis, #19 vietnx, #21 ReAlexLiu, #25 AndBobsYourUncle, #28 douo, #30 rai-opensource, #31 dbussert, #32 Ledrego, #35 aveao, #48 jamitupya, #49 EliteScientist, #50 traversaro |
-| F6 | sonnet | Small + branch-only | #20 SynclairVision, #22 moss-ag, #26-#29, #33-#47, #51-#59, #62 |
-
----
-
 ## Findings
 
 ### Upstream Issue Clusters (Keylost/jetson-ffmpeg)

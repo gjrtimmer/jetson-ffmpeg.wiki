@@ -37,7 +37,7 @@ sudo systemctl restart docker
 Verify GPU access in Docker:
 
 ```bash
-sudo docker run --rm --runtime=nvidia harbor.local/jetson/l4t-jetpack:r36.4.0 \
+sudo docker run --rm --runtime=nvidia nvcr.io/nvidia/l4t-jetpack:r36.4.0 \
   bash -c "ls /usr/lib/aarch64-linux-gnu/tegra/ && echo OK"
 ```
 
@@ -50,10 +50,10 @@ The Docker executor runs each job in a fresh container. NVIDIA runtime injects T
 ```bash
 sudo gitlab-runner register \
   --non-interactive \
-  --url "https://gitlab.timmertech.nl/" \
+  --url "https://gitlab.example.com/" \
   --token "<glrt-YOUR_PROJECT_RUNNER_TOKEN>" \
   --executor "docker" \
-  --docker-image "harbor.local/jetson/l4t-jetpack:r36.4.0" \
+  --docker-image "nvcr.io/nvidia/l4t-jetpack:r36.4.0" \
   --docker-runtime "nvidia" \
   --description "jetson-<variant>" \
   --docker-volumes "/tmp:/tmp"
@@ -66,7 +66,7 @@ The shell executor runs jobs directly on the host. All dependencies must be pre-
 ```bash
 sudo gitlab-runner register \
   --non-interactive \
-  --url "https://gitlab.timmertech.nl/" \
+  --url "https://gitlab.example.com/" \
   --token "<glrt-YOUR_PROJECT_RUNNER_TOKEN>" \
   --executor "shell" \
   --description "jetson-<variant>"
@@ -93,10 +93,10 @@ Edit `/etc/gitlab-runner/config.toml` to fine-tune settings.
 ```toml
 [[runners]]
   name = "jetson-<variant>"
-  url = "https://gitlab.timmertech.nl/"
+  url = "https://gitlab.example.com/"
   executor = "docker"
   [runners.docker]
-    image = "harbor.local/jetson/l4t-jetpack:r36.4.0"
+    image = "nvcr.io/nvidia/l4t-jetpack:r36.4.0"
     runtime = "nvidia"
     privileged = false
     volumes = ["/tmp:/tmp", "/cache"]
@@ -110,7 +110,7 @@ Edit `/etc/gitlab-runner/config.toml` to fine-tune settings.
 ```toml
 [[runners]]
   name = "jetson-<variant>"
-  url = "https://gitlab.timmertech.nl/"
+  url = "https://gitlab.example.com/"
   executor = "shell"
   environment = [
     "NVIDIA_VISIBLE_DEVICES=all",
