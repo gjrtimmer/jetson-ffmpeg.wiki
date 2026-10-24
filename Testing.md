@@ -113,6 +113,8 @@ To test a jetson-ffmpeg build against a release (for example before reporting a 
    Remove stale copies, then `sudo ldconfig`. With a tarball prefix, only the
    `LD_LIBRARY_PATH` entry should provide it.
 3. **Build a released FFmpeg (6.0 to 9.0).** Git master is not validated.
+   To keep your installed master and run a release next to it, see
+   [Several FFmpeg versions side by side](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install#several-ffmpeg-versions-side-by-side).
 
    ```bash
    scripts/build.sh --ffmpeg 7.1 [--nvmpi-prefix ~/nvmpi] [--install]

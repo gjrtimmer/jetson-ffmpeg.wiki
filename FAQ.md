@@ -20,6 +20,7 @@ issues so searchers land here.
 ## Quick answers
 
 - **"Which FFmpeg versions are supported?"** → 6.0, 6.1, 7.0, 7.1, 8.0, 8.1 (v3.0.0+) and 9.0 (first shipped in v4.0.0). See [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility).
+- **"Can I use FFmpeg git master?"** → Yes, best effort; CI validates releases 6.0 to 9.0 only. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Versions-and-Compatibility#can-i-use-ffmpeg-git-master).
 - **"Can the Orin Nano encode?"** → No NVENC silicon; decode-only. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Hardware-and-Platform#orin-nano-has-no-nvenc).
 - **"Encode above 4K fails."** → NVENC hardware cap, not software-fixable. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Hardware-and-Platform#encoder-maximum-resolution-is-4k).
 - **"pkg-config can't find nvmpi."** → `PKG_CONFIG_PATH` + `ldconfig`. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#pkg-config-cannot-find-nvmpi).

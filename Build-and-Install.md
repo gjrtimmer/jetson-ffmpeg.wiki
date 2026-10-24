@@ -9,6 +9,7 @@ Complete instructions for building and installing jetson-ffmpeg on NVIDIA Jetson
 - [Prerequisites](#prerequisites)
 - [Step 1: Install libnvmpi](#step-1-install-libnvmpi)
 - [Step 2: Patch and Build FFmpeg](#step-2-patch-and-build-ffmpeg)
+- [Several FFmpeg versions side by side](#several-ffmpeg-versions-side-by-side)
 - [Moved to jetson-nvmpi](#moved-to-jetson-nvmpi)
 - [Verifying the Installation](#verifying-the-installation)
 
@@ -108,6 +109,66 @@ sudo make install
 > **Optional test dependency — libx265:** hardware decode of 10-bit HEVC to `p010le` (decoder option `-output_format p010le`) needs only the NvUtils buffer API (JetPack 5+) at runtime — **not** libx265. `libx265` is used solely by the `test/hw-format-pixfmt.sh` suite to *generate* a 10-bit HEVC sample. `test/smoke-all.sh` enables `--enable-libx265` automatically when its dev headers are present and skips the P010 sample-generation case otherwise; the dev container ships `libx265-dev` so the full suite runs there.
 >
 > **Runtime loading of libnvmpi (v3.7.0+):** FFmpeg no longer links against `libnvmpi.so` at build time. Instead, `libnvmpi.so` is loaded at runtime via `dlopen` when the first nvmpi codec is initialized — the build system uses `add_extralibs -ldl` rather than `require_pkg_config nvmpi`. `libnvmpi.so` must still be installed on the target system for hardware acceleration to work, but FFmpeg will start and operate normally without it (software codecs remain available). If `libnvmpi.so` is missing at runtime and you attempt to use an nvmpi codec, FFmpeg prints a clear error message prompting you to install it.
+
+---
+
+## Several FFmpeg versions side by side
+
+You do not have to replace the FFmpeg you already use. `scripts/build.sh`
+builds a static FFmpeg by default (it passes no `--enable-shared`), so the
+`ffmpeg` binary in the build tree runs without being installed.
+
+**a) Keep your installed FFmpeg, build a release next to it.** Without
+`--install` nothing is installed; the script prints
+`FFmpeg built at <tree>/ffmpeg`. A release version is cloned into
+`$HOME/ffmpeg-build/ffmpeg<VER>` (override with `--ffmpeg-dir` or
+`$FFMPEG_SRC_DIR`). Put that tree first on `PATH` for one shell or one command:
+
+```bash
+scripts/build.sh --ffmpeg 9.0
+PATH="$HOME/ffmpeg-build/ffmpeg9.0:$PATH" test/hw-all.sh   # one command
+export PATH="$HOME/ffmpeg-build/ffmpeg9.0:$PATH"           # this shell only
+```
+
+`test/hw-all.sh` tests whatever `ffmpeg` is first on `PATH` (it prints
+`ffmpeg under test: ...`).
+
+**b) Install a release into its own prefix.** `--install` uses sudo and
+installs into FFmpeg's default prefix (`/usr/local`) unless you pass
+`--ffmpeg-prefix`:
+
+```bash
+scripts/build.sh --ffmpeg 9.0 --install --ffmpeg-prefix /opt/ffmpeg-9.0
+export PATH="/opt/ffmpeg-9.0/bin:$PATH"
+```
+
+**c) Patch and build your own git-master checkout.** Pass a path instead of a
+version and the tree is patched in place:
+
+```bash
+scripts/build.sh --ffmpeg /path/to/ffmpeg
+# or by hand:
+./scripts/ffpatch.sh /path/to/ffmpeg
+cd /path/to/ffmpeg && ./configure --enable-nvmpi && make
+```
+
+Git master is best effort, see
+[Can I use FFmpeg git master?](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Versions-and-Compatibility#can-i-use-ffmpeg-git-master)
+
+**d) Always confirm which FFmpeg you are running:**
+
+```bash
+command -v ffmpeg
+ffmpeg -hide_banner -encoders | grep nvmpi
+```
+
+**e) Master versus release when debugging.** Run the same failing suite on both
+and report both results:
+
+```bash
+HW_SUITES="<suite>" PATH="$HOME/ffmpeg-build/ffmpeg9.0:$PATH" test/hw-all.sh
+HW_SUITES="<suite>" test/hw-all.sh    # your installed master
+```
 
 ---
 

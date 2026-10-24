@@ -27,6 +27,20 @@ See the [Development Guide](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Deve
 [Keylost PR#19](https://github.com/Keylost/jetson-ffmpeg/pull/19).
 Full matrix: [Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Compatibility).
 
+## Can I use FFmpeg git master?
+
+**Answer.** Yes, best effort. `scripts/ffpatch.sh` keys on the libavcodec major
+version, and master reports 63, so it gets the 9.0 overlay and normally patches
+and builds. CI validates released versions only (6.0 to 9.0). Master is the
+development line after 9.0 (for example libavcodec 63.2 versus 63.1 in 9.0.x),
+not "9.0.x plus", so an upstream API change can break the patch or the build
+without notice.
+
+**Workaround / how.** Patch and build your own checkout with
+`scripts/build.sh --ffmpeg /path/to/ffmpeg`, and keep a release next to it to
+compare when something fails. See
+[Several FFmpeg versions side by side](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install#several-ffmpeg-versions-side-by-side).
+
 ## HEVC over RTMP
 
 **Symptom.** Streaming HEVC (H.265) over RTMP fails or is rejected by the muxer
