@@ -88,8 +88,11 @@ To test a jetson-ffmpeg build against a release (for example before reporting a 
 
    ```bash
    # JetPack 5 (use jp6 for JetPack 6)
-   sudo apt install ./libnvmpi1_<ver>-1.jp5_arm64.deb ./libnvmpi-dev_<ver>-1.jp5_arm64.deb
+   sudo apt install ./libnvmpi1_<ver>-1.jp5_arm64.deb
    ```
+
+   Only the runtime deb is needed: FFmpeg dlopens libnvmpi and builds without its
+   headers. `libnvmpi-dev` is for code written against the libnvmpi C API.
 
    or unpack the tarball into a prefix:
 
