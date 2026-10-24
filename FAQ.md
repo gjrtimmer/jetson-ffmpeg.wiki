@@ -13,7 +13,7 @@ issues so searchers land here.
 |------|--------|
 | [Hardware & Platform Limits](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Hardware-and-Platform) | 4K encode cap, Orin Nano has no NVENC, mod-16 alignment, VP8 availability |
 | [Versions & Compatibility](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Versions-and-Compatibility) | Supported FFmpeg 6.0→9.0 matrix (4.2/4.4 retired in v3.0.0), HEVC-over-RTMP needs ≥ 6.1 |
-| [Build & Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install) | pkg-config "nvmpi not found", glibc ≥ 2.34 segfault, Ubuntu 22.04 |
+| [Build & Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install) | pkg-config "nvmpi not found", glibc ≥ 2.34 segfault, Ubuntu 22.04, hw-all.sh timeouts from a terminal |
 | [Performance](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Performance) | `WITH_NVUTILS` CPU delta, max-perf-mode speedup, long-decode CPU rise, pool sizing |
 | [Features & Fork Differences](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Features-and-Fork-Differences) | What this fork fixed vs jocover/Keylost, and the roadmap |
 
@@ -26,6 +26,7 @@ issues so searchers land here.
 - **"Segfault on Ubuntu 22.04 / glibc ≥ 2.34."** → fixed in this fork. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#glibc--234-pthread_join-segfault).
 - **"How do I use hardware MJPEG decode?"** → `ffmpeg -c:v mjpeg_nvmpi -i input.mjpeg ...`. Baseline JPEG only; progressive is rejected. [Details](#how-do-i-use-hardware-mjpeg-decode).
 - **"Does FFmpeg need libnvmpi.so to run?"** → No (v3.7.0+). libnvmpi is loaded at runtime via dlopen; FFmpeg starts without it. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#does-ffmpeg-need-libnvmpiso-installed-to-run).
+- **"Every hw suite times out running hw-all.sh from a terminal."** → stdin/SIGTTOU; fixed after v4.0.2, else `</dev/null`. [Details](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/FAQ-Build-and-Install#every-hw-suite-times-out-when-i-run-hw-allsh-from-a-terminal).
 
 ## MJPEG Decoder
 

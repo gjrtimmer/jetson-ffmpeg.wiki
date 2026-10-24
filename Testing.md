@@ -35,6 +35,7 @@ engines (NVDEC/NVENC/VIC) actually engaged.
 | `hw-perf-bench.sh` | suite | Performance benchmarks: encode/decode throughput (fps) and latency baselines across codecs |
 | `hw-perf-mode.sh` | suite | Max-perf mode verification: `nvpmodel`/`jetson_clocks` engaged, throughput meets minimum threshold |
 | `hw-soak-decode.sh` | suite | CPU regression guard (30 s): repeated decode iterations, CPU% measured per iteration (whole-run user+sys / wall); fails on average above `SOAK_CPU_MAX` or drift (late minus early quarter) above `SOAK_DRIFT_MAX`. Only suite excluded from the fast tier |
+| `hw-tty-harness.sh` | suite | Terminal/Ctrl-C harness guard (`integration/`, runs in the mock stage, no hardware): suites run with stdin on `/dev/null`; Ctrl-C stops `hw-all.sh`, the running suite and its ffmpeg cleanly (exit 130) |
 | `gen-samples.sh` | helpers | Input-sample paths + generators (sourced by suites, never executed) |
 | `smoke-all.sh` | harness | Full cross-version matrix (needs an installed libnvmpi or `--nvmpi-prefix`): patch→configure→build→`hw-all.sh` for **every** supported FFmpeg version |
 | _(moved)_ | libnvmpi unit tests (`test_bufpool`) and the C API test (`test_api`) now live in jetson-nvmpi (`test/unit`, `test/api`; last in-tree: v3.10.0) |
@@ -59,8 +60,84 @@ test/smoke-all.sh -v "6.1 8.0"    # subset
 ```
 
 `JETSON_VARIANT` is a display label for logs/CI matrices — it does not change
-behavior. The dev container exposes the alias `hw-all` (there is deliberately
+behavior. See [Running from a terminal](#running-from-a-terminal). The dev container exposes the alias `hw-all` (there is deliberately
 no `test` alias; it would shadow the shell builtin).
+
+## Running from a terminal
+
+Running `test/hw-all.sh` from an interactive terminal is supported. Suites run
+with stdin on `/dev/null`, and Ctrl-C stops `hw-all.sh`, the running suite and
+its ffmpeg processes cleanly (partial logs, exit 130, no orphaned ffmpeg).
+
+On jetson-ffmpeg **v4.0.2 and older** every suite reports
+`time out (hung; hard-killed)` when started from a terminal: ffmpeg runs under
+`timeout` with the terminal as stdin and gets SIGTTOU ([#136](https://github.com/gjrtimmer/jetson-ffmpeg/issues/136)).
+Workaround on those versions:
+
+```bash
+test/hw-all.sh </dev/null
+```
+
+## Testing against a released jetson-nvmpi
+
+libnvmpi is built and released in [jetson-nvmpi](https://github.com/gjrtimmer/jetson-nvmpi/releases).
+To test a jetson-ffmpeg build against a release (for example before reporting a bug):
+
+1. **Install the jetson-nvmpi release matching your JetPack.** Use the `jp5`
+   assets on JetPack 5 and `jp6` on JetPack 6. Either install the debs:
+
+   ```bash
+   # JetPack 5 (use jp6 for JetPack 6)
+   sudo apt install ./libnvmpi1_<ver>-1.jp5_arm64.deb ./libnvmpi-dev_<ver>-1.jp5_arm64.deb
+   ```
+
+   or unpack the tarball into a prefix:
+
+   ```bash
+   scripts/fetch-nvmpi.sh --version <ver> --l4t r35.4.1 --dest ~/nvmpi   # JetPack 5
+   scripts/fetch-nvmpi.sh --version <ver> --l4t r36.4.0 --dest ~/nvmpi   # JetPack 6
+   export LD_LIBRARY_PATH=~/nvmpi/lib:$LD_LIBRARY_PATH
+   ```
+
+   `<ver>` is the release number, see the [releases page](https://github.com/gjrtimmer/jetson-nvmpi/releases).
+2. **Make sure only one libnvmpi is found.** An old self-built copy (for example
+   from `make install` into `/usr/local/lib`) can shadow the release:
+
+   ```bash
+   ldconfig -p | grep libnvmpi
+   ```
+
+   Remove stale copies, then `sudo ldconfig`. With a tarball prefix, only the
+   `LD_LIBRARY_PATH` entry should provide it.
+3. **Build a released FFmpeg (6.0 to 9.0).** Git master is not validated.
+
+   ```bash
+   scripts/build.sh --ffmpeg 7.1 [--nvmpi-prefix ~/nvmpi] [--install]
+   ```
+
+   `--nvmpi-prefix` is needed when libnvmpi comes from a tarball prefix;
+   `--install` installs the result (and runs `ldconfig`).
+4. **Check you are testing the build you just made.**
+
+   ```bash
+   which ffmpeg
+   ffmpeg -hide_banner -encoders | grep nvmpi
+   ```
+
+   The first line must point at the new build (adjust `PATH` otherwise), and the
+   second must list `h264_nvmpi` and `hevc_nvmpi`.
+5. **Run the suites.**
+
+   ```bash
+   JETSON_VARIANT=<board> test/hw-all.sh
+   HW_SUITES="decoder-chunk encoder-gop" test/hw-all.sh   # subset
+   ```
+
+   See [Running](#running) and [Running from a terminal](#running-from-a-terminal).
+
+**For a bug report attach:** the final `suite results` table, the full output of
+each failing suite, the JetPack/L4T version (`cat /etc/nv_tegra_release`), and
+the jetson-ffmpeg and jetson-nvmpi versions.
 
 ## How the runner works
 

@@ -72,3 +72,11 @@ If `libnvmpi.so` is missing at runtime and you try to use an nvmpi codec, FFmpeg
 ```
 
 Install libnvmpi from a jetson-nvmpi release: the `libnvmpi1` deb (see [Build and Install](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Build-and-Install#step-1-install-libnvmpi)).
+
+## Every hw suite times out when I run hw-all.sh from a terminal
+
+**Symptom.** Every suite reports `time out (hung; hard-killed)` when `test/hw-all.sh` is started from an interactive terminal.
+
+**Cause.** ffmpeg runs under `timeout` with the terminal as stdin and receives SIGTTOU ([#136](https://github.com/gjrtimmer/jetson-ffmpeg/issues/136)).
+
+**Fix.** Fixed after v4.0.2: suites read stdin from `/dev/null` and Ctrl-C stops everything cleanly. On v4.0.2 and older run `test/hw-all.sh </dev/null`. Details: [Testing, Running from a terminal](https://github.com/gjrtimmer/jetson-ffmpeg/wiki/Testing#running-from-a-terminal).

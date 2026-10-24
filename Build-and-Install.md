@@ -61,7 +61,9 @@ FFmpeg dlopens `libnvmpi.so.1` first and falls back to the unversioned
 **Tarball into a prefix** (no root, local development, CI):
 
 ```bash
-scripts/fetch-nvmpi.sh --version 4.0.1 --l4t r36.4.0 --dest ~/nvmpi
+# <ver> = a jetson-nvmpi release, see https://github.com/gjrtimmer/jetson-nvmpi/releases
+scripts/fetch-nvmpi.sh --version <ver> --l4t r36.4.0 --dest ~/nvmpi   # JetPack 6
+scripts/fetch-nvmpi.sh --version <ver> --l4t r35.4.1 --dest ~/nvmpi   # JetPack 5
 export LD_LIBRARY_PATH=~/nvmpi/lib:$LD_LIBRARY_PATH
 ```
 
